@@ -7,12 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 
+import org.junit.jupiter.api.Test;
+
+import com.paynest.payment.FailedPaymentMethod;
+import com.paynest.payment.TestPaymentMethod;
 import com.paynest.domain.Customer;
 import com.paynest.domain.Order;
 import com.paynest.domain.Product;
 import com.paynest.payment.*;
-
-import org.junit.jupiter.api.Test;
 
 class PaymentMethodTest {
     @Test

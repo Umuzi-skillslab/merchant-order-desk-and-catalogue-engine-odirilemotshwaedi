@@ -8,8 +8,9 @@ import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 
 import com.paynest.domain.Customer;
-import com.paynest.domain.Product;
 import com.paynest.domain.Order;
+import com.paynest.domain.Product;
+
 public class ReceiptTest {
      
     //Tests for the order summary display
