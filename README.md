@@ -17,10 +17,12 @@ The project focuses on clean object-oriented design, reliable monetary calculati
   - Electronic Funds Transfer (EFT)
   - PayPal
   - Digital Wallet
+- Payment Provider Routing – Route supported bank transactions to simulated providers using configurable bank support and amount rules, with fallback handling.
+- Risk Evaluation – Classify transactions as low, medium, or high risk based on configured amount and recent transaction-frequency thresholds.
 - Input Validation – Validate products and order quantities to help maintain data consistency.
 - Extensible Architecture – Use interfaces and service classes to separate business logic and simplify future enhancements.
 
-Important: Payment processing is simulated. The application prints payment results to the console and does not connect to external payment providers, process actual transactions, or transfer money.
+Important: Payment processing, provider routing, and risk evaluation are simulations. The application does not connect to external payment providers, process actual transactions, or transfer money.
 
 ## Requirements
 
@@ -43,7 +45,7 @@ mvn compile
 mvn exec:java
 ```
 
-The sample application creates a catalogue, builds an order for a customer, prints its receipt, and checks out using the simulated PayPal implementation.
+The sample application creates a catalogue, builds an order for a customer, prints its receipt, and checks out using the simulated PayPal implementation. Routing and risk evaluation are separate simulation modules and are not invoked by this entry point.
 
 ### Example output
 
@@ -76,48 +78,24 @@ Order #1 completed successfully via PAYPAL
 
 ```text
 PayNest/
-│
 ├── src/
-│   ├── main/
-│   │   └── java/
-│   │       └── com/paynest/
-│   │           ├── app/
-│   │           │   └── PayNestApplication.java
-│   │           │
-│   │           ├── domain/
-│   │           │   ├── Customer.java
-│   │           │   ├── Order.java
-│   │           │   ├── OrderItem.java
-│   │           │   └── Product.java
-│   │           │
-│   │           ├── helperMethod/
-│   │           │   └── CurrencyFormatter.java
-│   │           │
-│   │           ├── payment/
-│   │           │   ├── CardPayment.java
-│   │           │   ├── EftPayment.java
-│   │           │   ├── PaymentMethod.java
-│   │           │   ├── PaymentProcessor.java
-│   │           │   ├── PayPalPayment.java
-│   │           │   └── WalletPayment.java
-│   │           │
-│   │           └── service/
-│   │               ├── CatalogueService.java
-│   │               ├── OrderService.java
-│   │               └── ReceiptService.java
-│   │
-│   └── test/
-│       └── java/
-│           └── com/paynest/
-│               ├── payment/
-│               |   ├── FailedPaymentMEthod.java
-│               │   └── TestPaymentMethod.java
-│               │
-│               └── service/
-│                   ├── OrderValidationAndReceiptTest.java
-│                   ├── PaymentMethodTest.java
-│                   └── ReceiptTest.java
-│
+│   ├── main/java/com/paynest/
+│   │   ├── app/          # Application entry point
+│   │   ├── config/       # Routing configuration
+│   │   ├── domain/       # Customers, orders, products, and transactions
+│   │   ├── helperMethod/ # Shared helpers such as currency formatting
+│   │   ├── payment/      # Checkout payment methods
+│   │   ├── providers/    # Simulated payment providers
+│   │   ├── risk/         # Transaction risk evaluation
+│   │   ├── routing/      # Routing engine and route decisions
+│   │   ├── rules/        # Bank support, amount, and fallback rules
+│   │   └── service/      # Catalogue, order, and receipt services
+│   └── test/java/com/paynest/
+│       ├── providers/
+│       ├── risk/
+│       ├── routing/
+│       ├── payment/
+│       └── service/
 ├── pom.xml
 └── README.md
 ```
@@ -132,9 +110,52 @@ PayNest/
 - Checkout depends on the PaymentMethod abstraction rather than concrete payment classes, reducing coupling and making the payment flow easier to maintain.
 - New payment methods can be added without changing checkout logic because checkout depends on the PaymentMethod interface.
 - To add a new payment rail, create a class that implements PaymentMethod and wire that implementation into PayNestApplication.
+- Routing rules are evaluated in priority order. A matching bank-support rule is required; a matching amount rule selects Provider A when available, while Provider B is used as fallback if Provider A is unavailable or no amount rule matches.
+- Risk evaluation uses `RiskConfig` thresholds and a `TransactionHistoryProvider`; it is separate from the sample checkout flow.
+
+## Audit example
+When routing is invoked, the decision logger produces output like:
+
+```text
+[RouteDecision] provider=ProviderA rules=[BankSupportRule, AmountRoutingRule] fallback=false reason=ProviderA selected because the transaction matched the configured amount-routing rule.
+
+[RouteDecision] provider=ProviderB rules=[BankSupportRule] fallback=true reason=No primary routing rule qualified. Fallback ProviderB engaged.
+
+[RouteDecision] provider=NONE rules=[] fallback=false reason=Bank 'UNSUPPORTED_BANK' is not supported by any provider.
+```
+
+## Example routing decisions
+```text
+Unsupported bank transaction
+Amount: R500.00 
+Bank: UNSUPPORTED_BANK
+Applied rules: none
+Provider selected: NONE 
+Fallback used: false
+Reason: Bank 'UNSUPPORTED_BANK' is not supported by any provider.
+
+Supported low-amount transaction
+Amount: R500.00
+Bank: FNB
+Applied rules: 
+- BankSupportRule
+- AmountRoutingRule
+Provider selected: ProviderA
+Fallback used: false
+
+Supported transaction using fallback
+Amount: R10 000.00
+Bank: FNB
+Applied rules: 
+- BankSupportRule
+Provider selected: ProviderB
+Fallback used: true
+Reason:
+No primary routing rule qualified. Fallback ProviderB engaged.
+```
 
 ## Testing
-PayNest includes automated tests that verify order validation, receipt generation, payment-method polymorphism, and checkout behavior.
+PayNest includes automated tests for order validation, receipt generation, payment-method behavior, simulated providers, transaction risk evaluation, and routing scenarios such as supported and unsupported banks and fallback routing.
 
 ```bash
 # Run the complete test suite using:

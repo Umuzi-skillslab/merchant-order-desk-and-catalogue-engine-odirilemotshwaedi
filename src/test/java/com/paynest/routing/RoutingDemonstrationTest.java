@@ -5,8 +5,8 @@ import com.paynest.config.RoutingConfig;
 import com.paynest.providers.PaymentProvider;
 import com.paynest.providers.ProviderA;
 import com.paynest.providers.ProviderB;
+import com.paynest.rules.AmountRoutingRule;
 import com.paynest.rules.BankSupportRule;
-import com.paynest.rules.RoutingRule;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -30,19 +30,8 @@ class RoutingDemonstrationTest {
      */
     @Test
     void lowAmountTransactionRoutesSuccessfully() {
-
-        RoutingRule matchingRule = new RoutingRule() {
-
-            @Override
-            public boolean matches(Transaction transaction) {
-                return true;
-            }
-
-            @Override
-            public int priority() {
-                return 1;
-            }
-        };
+        AmountRoutingRule matchingRule =
+                new AmountRoutingRule(1, routingConfig());
 
         PaymentProvider providerA = new ProviderA(true);
 
@@ -69,24 +58,10 @@ class RoutingDemonstrationTest {
      */
     @Test
     void unsupportedBankReturnsNoProvider() {
-
-        RoutingRule bankSupportRule = new RoutingRule() {
-
-            @Override
-            public boolean matches(Transaction transaction) {
-                return false;
-            }
-
-            @Override
-            public int priority() {
-                return 1;
-            }
-        };
-
         PaymentProvider providerA = new ProviderA(true);
 
         RoutingEngine engine = new DefaultRoutingEngine(
-                List.of(supportedFnbRule(), bankSupportRule),
+                List.of(supportedFnbRule()),
                 List.of(providerA)
         );
 
@@ -109,25 +84,15 @@ class RoutingDemonstrationTest {
      */
     @Test
     void fallbackIsUsedWhenNoPrimaryRuleMatches() {
-
-        RoutingRule nonMatchingRule = new RoutingRule() {
-
-            @Override
-            public boolean matches(Transaction transaction) {
-                return false;
-            }
-
-            @Override
-            public int priority() {
-                return 1;
-            }
-        };
-
+        PaymentProvider providerA = new ProviderA(true);
         PaymentProvider providerB = new ProviderB(true);
 
         RoutingEngine engine = new DefaultRoutingEngine(
-                List.of(supportedFnbRule(), nonMatchingRule),
-                List.of(providerB)
+                List.of(
+                        supportedFnbRule(),
+                        new AmountRoutingRule(1, routingConfig())
+                ),
+                List.of(providerA, providerB)
         );
 
         Transaction transaction = new Transaction(
@@ -145,11 +110,15 @@ class RoutingDemonstrationTest {
     private static BankSupportRule supportedFnbRule() {
         return new BankSupportRule(
                 0,
-                new RoutingConfig(
-                        BigDecimal.ZERO,
-                        Set.of("FNB"),
-                        Set.of("FNB")
-                )
+                routingConfig()
+        );
+    }
+
+    private static RoutingConfig routingConfig() {
+        return new RoutingConfig(
+                new BigDecimal("1000"),
+                Set.of("FNB"),
+                Set.of("FNB")
         );
     }
 }

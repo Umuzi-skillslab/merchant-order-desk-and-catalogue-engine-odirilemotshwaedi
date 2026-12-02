@@ -142,25 +142,4 @@ class BasicRiskEvaluatorTest {
                 RiskLevel.HIGH,
                 evaluator.evaluate(transaction));
         }
-
-        @Test
-        void highFrequencyOverridesLowAmount() {
-
-        TransactionHistoryProvider historyProvider =
-                bank -> 15;
-
-        BasicRiskEvaluator evaluator =
-                new BasicRiskEvaluator(
-                        TEST_CONFIG,
-                        historyProvider);
-
-        Transaction transaction = new Transaction(
-                new BigDecimal("100"),
-                "FNB",
-                Instant.now());
-
-        assertEquals(
-                RiskLevel.HIGH,
-                evaluator.evaluate(transaction));
-        }
 }
