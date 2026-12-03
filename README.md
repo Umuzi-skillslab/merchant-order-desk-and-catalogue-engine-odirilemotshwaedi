@@ -1,51 +1,53 @@
 # PayNest
 
-A lightweight Java-based commerce and payment simulation system for small businesses in South Africa.
+PayNest is a lightweight Java commerce and payment simulation for small businesses in South Africa. It demonstrates catalogue management, order creation, receipt generation, checkout payment methods, provider routing, and transaction risk evaluation.
 
-PayNest is an early-stage South African fintech project exploring accessible commerce tools for small merchants. Built with Java, the application demonstrates core e-commerce functionality, including product catalogue management, customer orders, receipt generation, and simulated payment processing.
+The project uses Maven and Java 21. Its object-oriented design separates domain models, services, payment implementations, routing rules, and simulated providers.
 
-The project focuses on clean object-oriented design, reliable monetary calculations, and extensible payment processing through interchangeable payment methods.
+> [!IMPORTANT]
+> PayNest is a simulation only. It does not connect to banks or payment providers, process real payments, or transfer money.
 
 ## Features
 
-- Product Catalogue Management – Maintain an in-memory product catalogue with lookups by product ID or product name.
-- Order Management – Create customer orders and add products with validated quantities.
-- Accurate Monetary Calculations – Use Java's BigDecimal to calculate item prices and order totals without floating-point precision errors.
-- Receipt Generation – Generate formatted receipts with South African Rand (ZAR) currency formatting.
-- Flexible Payment Processing – Support interchangeable simulated payment methods:
+- **Product catalogue** - Add products and look them up by ID or name.
+- **Order management** - Create customer orders and add validated quantities.
+- **Accurate money calculations** - Use `BigDecimal` instead of floating-point values for prices and totals.
+- **Receipt rendering** - Format ZAR receipts with South African Rand currency output.
+- **Interchangeable payment methods**:
   - Card
   - Electronic Funds Transfer (EFT)
   - PayPal
   - Digital Wallet
-- Payment Provider Routing – Route supported bank transactions to simulated providers using configurable bank support and amount rules, with fallback handling.
-- Risk Evaluation – Classify transactions as low, medium, or high risk based on configured amount and recent transaction-frequency thresholds.
-- Input Validation – Validate products and order quantities to help maintain data consistency.
-- Extensible Architecture – Use interfaces and service classes to separate business logic and simplify future enhancements.
-
-Important: Payment processing, provider routing, and risk evaluation are simulations. The application does not connect to external payment providers, process actual transactions, or transfer money.
+- **Provider routing** - Match bank-support and amount rules, then select an available provider.
+- **Fallback routing** - Fall back from Provider A to Provider B or Provider C when configured providers are unavailable.
+- **Risk evaluation** - Classify transactions as low, medium, or high risk using amount and recent-frequency thresholds.
+- **Input validation** - Reject missing products and invalid quantities.
+- **Extensible architecture** - Checkout, routing, risk evaluation, and providers depend on interfaces or abstractions.
 
 ## Requirements
 
 - JDK 21
-- Maven 3.9 or later
+- Maven 3.9 or newer
+- Git
 
 ## Getting Started
 
 ```bash
 # Clone the repository
-
 git clone https://github.com/Umuzi-skillslab/merchant-order-desk-and-catalogue-engine-odirilemotshwaedi.git
 
-# Compile the application
+cd merchant-order-desk-and-catalogue-engine-odirilemotshwaedi
 
+# Compile the application
 mvn compile
 
 # Start the application
-
 mvn exec:java
 ```
 
-The sample application creates a catalogue, builds an order for a customer, prints its receipt, and checks out using the simulated PayPal implementation. Routing and risk evaluation are separate simulation modules and are not invoked by this entry point.
+The sample application creates a catalogue, builds an order for a customer, prints the receipt, and checks out using the simulated PayPal implementation.
+
+Routing and risk evaluation are separate modules and are not invoked by the main entry point.
 
 ### Example output
 
@@ -79,42 +81,47 @@ Order #1 completed successfully via PAYPAL
 ```text
 PayNest/
 ├── src/
-│   ├── main/java/com/paynest/
-│   │   ├── app/          # Application entry point
-│   │   ├── config/       # Routing configuration
-│   │   ├── domain/       # Customers, orders, products, and transactions
-│   │   ├── helperMethod/ # Shared helpers such as currency formatting
-│   │   ├── payment/      # Checkout payment methods
-│   │   ├── providers/    # Simulated payment providers
-│   │   ├── risk/         # Transaction risk evaluation
-│   │   ├── routing/      # Routing engine and route decisions
-│   │   ├── rules/        # Bank support, amount, and fallback rules
-│   │   └── service/      # Catalogue, order, and receipt services
-│   └── test/java/com/paynest/
-│       ├── providers/
-│       ├── risk/
-│       ├── routing/
-│       ├── payment/
-│       └── service/
+├── main/java/com/paynest/
+│   ├── app/          # Main application entry point
+│   ├── config/       # Routing configuration
+│   ├── domain/       # Customers, orders, products, and transactions
+│   ├── helperMethod/ # Shared helpers such as currency formatting
+│   ├── payment/      # Checkout payment methods
+│   ├── providers/    # Simulated payment providers A, B, and C
+│   ├── risk/         # Risk thresholds and evaluation
+│   ├── routing/      # Routing engine and route decisions
+│   ├── rules/        # Bank support, amount, and fallback rules
+│   └── service/      # Catalogue, order, and receipt services
+└── test/java/com/paynest/
+    ├── providers/
+    ├── risk/
+    ├── routing/
+    ├── rules/
+    ├── payment/
+    └── service/
 ├── pom.xml
 └── README.md
 ```
 
 ## Design notes
 
-- Product prices and order totals use BigDecimal to avoid floating-point money calculations.
+- Product prices and order totals use `BigDecimal` to avoid floating-point money calculations.
 - Order items validate that products are present and quantities are positive.
-- The catalogue validates products and returns Optional for lookups that may not find a match.
+- The catalogue validates products and returns `Optional` for lookups that may not find a match.
 - Receipt rendering returns a string; the application is responsible for printing it.
-- Payment implementations share the PaymentMethod interface. This allows checkout to work with any payment rail through polymorphism rather than relying on a large method containing conditional logic for every payment type.
-- Checkout depends on the PaymentMethod abstraction rather than concrete payment classes, reducing coupling and making the payment flow easier to maintain.
-- New payment methods can be added without changing checkout logic because checkout depends on the PaymentMethod interface.
+- Payment implementations share the `PaymentMethod` interface.
+- Checkout depends on `PaymentMethod`, not concrete payment classes.
 - To add a new payment rail, create a class that implements PaymentMethod and wire that implementation into PayNestApplication.
-- Routing rules are evaluated in priority order. A matching bank-support rule is required; a matching amount rule selects Provider A when available, while Provider B is used as fallback if Provider A is unavailable or no amount rule matches.
-- Risk evaluation uses `RiskConfig` thresholds and a `TransactionHistoryProvider`; it is separate from the sample checkout flow.
+- Routing rules are sorted by priority.
+- A supported bank is required before provider routing proceeds.
+- A matching amount rule attempts Provider A first.
+- Provider B is the fallback after Provider A is unavailable. Provider C is used if both A and B are unavailable.
+- Risk evaluation uses `RiskConfig` thresholds and `TransactionHistoryProvider`.
+- Provider classes model simulated availability and processing success; no external network calls are made.
 
-## Audit example
-When routing is invoked, the decision logger produces output like:
+## Routing behaviour
+
+When routing is invoked, `DefaultRoutingEngine` evaluates the configured rules and returns a `RouteDecision`. The decision logger can print output such as:
 
 ```text
 [RouteDecision] provider=ProviderA rules=[BankSupportRule, AmountRoutingRule] fallback=false reason=ProviderA selected because the transaction matched the configured amount-routing rule.
@@ -124,20 +131,21 @@ When routing is invoked, the decision logger produces output like:
 [RouteDecision] provider=NONE rules=[] fallback=false reason=Bank 'UNSUPPORTED_BANK' is not supported by any provider.
 ```
 
-## Example routing decisions
+### Example decisions
+
 ```text
 Unsupported bank transaction
-Amount: R500.00 
+Amount: R500.00
 Bank: UNSUPPORTED_BANK
 Applied rules: none
-Provider selected: NONE 
+Provider selected: NONE
 Fallback used: false
 Reason: Bank 'UNSUPPORTED_BANK' is not supported by any provider.
 
 Supported low-amount transaction
 Amount: R500.00
 Bank: FNB
-Applied rules: 
+Applied rules:
 - BankSupportRule
 - AmountRoutingRule
 Provider selected: ProviderA
@@ -146,18 +154,36 @@ Fallback used: false
 Supported transaction using fallback
 Amount: R10 000.00
 Bank: FNB
-Applied rules: 
+Applied rules:
 - BankSupportRule
 Provider selected: ProviderB
 Fallback used: true
-Reason:
-No primary routing rule qualified. Fallback ProviderB engaged.
+Reason: No primary routing rule qualified. Fallback ProviderB engaged.
 ```
 
 ## Testing
-PayNest includes automated tests for order validation, receipt generation, payment-method behavior, simulated providers, transaction risk evaluation, and routing scenarios such as supported and unsupported banks and fallback routing.
 
 ```bash
-# Run the complete test suite using:
+# Run the complete test suite
 mvn test
+
+# Run tests and stop after a failure
+mvn test
+
+# Compile main and test sources without running tests
+mvn test-compile
 ```
+
+The automated test suite covers:
+
+- Product and order validation
+- Receipt generation
+- Payment-method behaviour
+- Provider availability and processing
+- Bank-support rules
+- Amount-routing rules
+- Routing priority ordering
+- Provider failover scenarios
+- Unsupported-bank handling
+- Risk evaluation
+- Transaction-frequency analysis

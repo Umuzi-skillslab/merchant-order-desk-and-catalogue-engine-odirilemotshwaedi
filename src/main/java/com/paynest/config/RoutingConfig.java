@@ -13,11 +13,13 @@ public final class RoutingConfig {
     private final BigDecimal amountThreshold;
     private final Set<String> providerABanks;
     private final Set<String> providerBBanks;
+    private final Set<String> providerCBanks;
 
     public RoutingConfig(
             BigDecimal amountThreshold,
             Set<String> providerABanks,
-            Set<String> providerBBanks) {
+            Set<String> providerBBanks,
+            Set<String> providerCBanks) {
 
         this.amountThreshold = amountThreshold;
 
@@ -26,6 +28,9 @@ public final class RoutingConfig {
 
         this.providerBBanks = Collections.unmodifiableSet(
                 new HashSet<>(providerBBanks));
+
+        this.providerCBanks = Collections.unmodifiableSet(
+                new HashSet<>(providerCBanks));
     }
 
     public BigDecimal getAmountThreshold() {
@@ -38,5 +43,9 @@ public final class RoutingConfig {
 
     public Set<String> getProviderBBanks() {
         return providerBBanks;
+    }
+
+    public Set<String> getProviderCBanks() {
+        return providerCBanks;
     }
 }

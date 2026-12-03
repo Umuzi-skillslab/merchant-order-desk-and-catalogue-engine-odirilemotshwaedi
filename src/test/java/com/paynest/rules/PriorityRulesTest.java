@@ -14,7 +14,10 @@ import com.paynest.routing.DefaultRoutingEngine;
 import com.paynest.routing.RoutingEngine;
 
 public class PriorityRulesTest {
-    
+    /**
+     * Verifies that routing rules are evaluated in ascending
+     * priority order. Lower priority values must execute first.
+     */
     @Test
     void lowerPriorityRuleEvaluatesFirst() {
 

@@ -5,6 +5,7 @@ import com.paynest.config.RoutingConfig;
 import com.paynest.providers.PaymentProvider;
 import com.paynest.providers.ProviderA;
 import com.paynest.providers.ProviderB;
+import com.paynest.providers.ProviderC;
 import com.paynest.rules.AmountRoutingRule;
 import com.paynest.rules.BankSupportRule;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,7 @@ class RoutingDemonstrationTest {
                 List.of(supportedFnbRule(), matchingRule),
                 List.of(providerA)
         );
+        
 
         Transaction transaction = new Transaction(
                 new BigDecimal("500"),
@@ -47,7 +49,7 @@ class RoutingDemonstrationTest {
         );
 
         RouteDecision decision = engine.route(transaction);
-
+        
         assertNotNull(decision.getSelectedProvider());
         assertFalse(decision.isFallbackUsed());
     }
@@ -118,8 +120,57 @@ class RoutingDemonstrationTest {
         return new RoutingConfig(
                 new BigDecimal("1000"),
                 Set.of("FNB"),
-                Set.of("FNB")
+                Set.of("Capitec"),
+                Set.of("Nedbank")
         );
+    }
+
+    @Test
+    void usesProviderCWhenProviderAAndProviderBUnavailable() {
+
+        PaymentProvider providerA = new ProviderA(false);
+
+        PaymentProvider providerB = new ProviderB(false);
+
+        PaymentProvider providerC = new ProviderC(true);
+
+        RoutingEngine engine = new DefaultRoutingEngine(
+                List.of(
+                        supportedFnbRule(),
+                        new AmountRoutingRule(
+                                1,
+                                routingConfig())
+                ),
+                List.of(
+                        providerA,
+                        providerB,
+                        providerC)
+        );
+
+        Transaction transaction = new Transaction(
+                new BigDecimal("500"),
+                "FNB",
+                Instant.now()
+        );
+
+        RouteDecision decision =
+                engine.route(transaction);
+
+        assertNotNull(
+                decision.getSelectedProvider());
+
+        assertEquals(
+                ProviderC.class,
+                decision.getSelectedProvider().getClass());
+
+        assertTrue(
+                decision.isFallbackUsed());
+
+        assertEquals(
+                List.of(
+                        "BankSupportRule",
+                        "AmountRoutingRule"),
+                        decision.getAppliedRules());
     }
 }
 

@@ -7,6 +7,7 @@ import com.paynest.domain.Transaction;
  * Processing succeeds when the provider is available
  * and a valid transaction is supplied.
  */
+
 public class ProviderB extends BasePaymentProvider {
 
     public ProviderB(boolean available){
@@ -15,7 +16,7 @@ public class ProviderB extends BasePaymentProvider {
 
     @Override
     public boolean process(Transaction transaction) {
-        if(transaction == null || !isAvailable()){
+        if (transaction == null || !isAvailable()){
             return false;
         }
 

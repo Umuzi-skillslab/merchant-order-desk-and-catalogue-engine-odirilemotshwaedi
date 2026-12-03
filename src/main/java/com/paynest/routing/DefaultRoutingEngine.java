@@ -11,15 +11,11 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Default routing implementation.
- *
- * Rule ordering policy:
- * Lower priority values are evaluated first.
- *
  * Conflict policy:
- * The first matching primary routing rule in priority order
- * determines the routing outcome.
+ * Routing decisions are derived from matched rules
+ * evaluated in ascending priority order.
  */
+
 public class DefaultRoutingEngine implements RoutingEngine {
 
     private final List<RoutingRule> rules;
@@ -89,17 +85,24 @@ public class DefaultRoutingEngine implements RoutingEngine {
                         ? providers.get(1)
                         : null;
 
+        PaymentProvider providerC =
+                providers.size() > 2
+                        ? providers.get(2)
+                        : null;
+
         /*
          * Primary routing policy:
          * Amount rule match -> ProviderA
          * Otherwise -> fallback to ProviderB
+         * If ProviderA and providerB are unavailable -> fallback to ProviderC
+         * If no provider is available -> no provider selected
          */
 
         if (amountRuleMatched) {
 
             if (providerA != null
                     && providerA.isAvailable()) {
-
+                System.out.println("ProviderA is available and selected for processing.");
                 return new RouteDecision(
                         providerA,
                         "ProviderA selected because the transaction matched the configured amount-routing rule.",
@@ -110,10 +113,18 @@ public class DefaultRoutingEngine implements RoutingEngine {
 
             if (providerB != null
                     && providerB.isAvailable()) {
-
                 return new RouteDecision(
                         providerB,
                         "ProviderA unavailable. Fallback ProviderB engaged.",
+                        appliedRules,
+                        true
+                );
+            }
+
+            if (providerC != null && providerC.isAvailable()) {
+                return new RouteDecision(
+                        providerC,
+                        "ProviderA and ProviderB unavailable. Fallback ProviderC engaged.",
                         appliedRules,
                         true
                 );
