@@ -22,7 +22,7 @@ The project uses Maven and Java 21. Its object-oriented design separates domain 
 - **Fallback routing** - Fall back from Provider A to Provider B when configured providers are unavailable.
 - **Risk evaluation** - Classify transactions as low, medium, or high risk using amount and recent-frequency thresholds.
 - **Input validation** - Reject missing products and invalid quantities.
-- **Extensible architecture** - Checkout, routing, risk evaluation, and providers depend on interfaces or abstractions.
+- **Extensible architecture** - Checkout, routing, risk evaluation, and providers depend on interfaces or abstractions. New providers can be added by implementing PaymentProvider and updating routing configuration without changing the transaction or risk model.
 
 ## Requirements
 
@@ -113,11 +113,12 @@ PayNest/
 - Checkout depends on `PaymentMethod`, not concrete payment classes.
 - To add a new payment rail, create a class that implements PaymentMethod and wire that implementation into PayNestApplication.
 - Routing rules are sorted by priority.
+- - RouteDecision records every evaluated rule and whether it matched, allowing routing outcomes to be reconstructed during reviews and testing.
 - A supported bank is required before provider routing proceeds.
 - A matching amount rule attempts Provider A first.
 - Provider B is the fallback after Provider A is unavailable.
 - Risk evaluation uses `RiskConfig` thresholds and `TransactionHistoryProvider`.
-- Provider classes model simulated availability and processing success; no external network calls are made.
+- New providers can be introduced by implementing the PaymentProvider contract and updating routing configuration. Existing transaction, risk, audit, and decision models remain unchanged.
 
 ### Smart routing policy
 
