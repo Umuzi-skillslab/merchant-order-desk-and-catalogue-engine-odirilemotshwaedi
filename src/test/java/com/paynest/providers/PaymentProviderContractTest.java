@@ -8,8 +8,14 @@ import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Contract tests for PaymentProvider implementations.
+ * These tests ensure that all PaymentProvider implementations
+ * adhere to the expected behavior defined by the PaymentProvider interface.
+ */
 class PaymentProviderContractTest {
 
+    // Test that all providers are available when constructed as available.
     @Test
     void allProvidersAreAvailableWhenConstructedAsAvailable() {
 
@@ -17,6 +23,7 @@ class PaymentProviderContractTest {
         assertTrue(new ProviderB(true).isAvailable());
     }
 
+    // Test that all providers are unavailable when constructed as unavailable.
     @Test
     void allProvidersAreUnavailableWhenConstructedAsUnavailable() {
 
@@ -24,6 +31,7 @@ class PaymentProviderContractTest {
         assertFalse(new ProviderB(false).isAvailable());
     }
 
+    // Test that the availability of providers can be changed after construction.
     @Test
     void availabilityCanBeChanged() {
 
@@ -37,6 +45,7 @@ class PaymentProviderContractTest {
         assertFalse(providerB.isAvailable());
     }
 
+    // Test that all providers can process valid transactions when available.
     @Test
     void allProvidersProcessValidTransactionsWhenAvailable() {
 
@@ -50,6 +59,7 @@ class PaymentProviderContractTest {
         assertTrue(new ProviderB(true).process(transaction));
     }
 
+    // Test that all providers fail to process transactions when unavailable.
     @Test
     void allProvidersFailProcessingWhenUnavailable() {
 
@@ -63,6 +73,7 @@ class PaymentProviderContractTest {
         assertFalse(new ProviderB(false).process(transaction));
     }
 
+    // Test that all providers fail to process null transactions.
     @Test
     void allProvidersFailForNullTransaction() {
 

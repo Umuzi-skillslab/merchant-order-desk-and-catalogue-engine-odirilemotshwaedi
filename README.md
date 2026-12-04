@@ -189,8 +189,9 @@ Supported low-amount transaction
 Amount: R500.00
 Bank: FNB
 Applied rules:
-- BankSupportRule
-- AmountRoutingRule
+- BankSupportRule=true
+- AmountRoutingRule=true
+- FallbackRule=false
 Provider selected: ProviderA
 Fallback used: false
 
@@ -198,7 +199,9 @@ Supported transaction using fallback
 Amount: R10 000.00
 Bank: FNB
 Applied rules:
-- BankSupportRule
+- BankSupportRule=true
+- AmountRoutingRule=false
+- FallbackRule=true
 Provider selected: ProviderB
 Fallback used: true
 Reason: No primary amount rule matched and ProviderA is not selected. Fallback ProviderB engaged.
@@ -207,8 +210,8 @@ Reason: No primary amount rule matched and ProviderA is not selected. Fallback P
 ## Testing
 
 ```bash
-# Run the complete test suite
-mvn test
+# Clean and run the complete test suite
+mvn clean test
 
 # Compile main and test sources without running tests
 mvn test-compile

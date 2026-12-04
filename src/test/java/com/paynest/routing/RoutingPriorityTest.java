@@ -1,4 +1,4 @@
-package com.paynest.rules;
+package com.paynest.routing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -10,10 +10,15 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.paynest.domain.Transaction;
-import com.paynest.routing.DefaultRoutingEngine;
-import com.paynest.routing.RoutingEngine;
+import com.paynest.rules.RoutingRule;
 
-public class PriorityRulesTest {
+/**
+ * Unit tests for the DefaultRoutingEngine class.
+ * These tests cover various routing scenarios to ensure that the routing engine
+ * behaves as expected based on transaction attributes and routing rules.
+ */
+
+public class RoutingPriorityTest {
     /**
      * Verifies that routing rules are evaluated in ascending
      * priority order. Lower priority values must execute first.
@@ -23,6 +28,7 @@ public class PriorityRulesTest {
 
         List<String> executionOrder = new ArrayList<>();
 
+        // Create a routing rule with a higher priority value
         RoutingRule priorityTwoRule = new RoutingRule() {
 
             @Override
@@ -37,6 +43,7 @@ public class PriorityRulesTest {
             }
         };
 
+        // Create a routing rule with a lower priority value
         RoutingRule priorityOneRule = new RoutingRule() {
 
             @Override
@@ -51,11 +58,13 @@ public class PriorityRulesTest {
             }
         };
 
+        // Create a routing engine with the rules in reverse order
         RoutingEngine engine = new DefaultRoutingEngine(
                 List.of(priorityTwoRule, priorityOneRule),
                 List.of()
         );
 
+        // Execute a routing decision to trigger rule evaluation
         engine.route(
                 new Transaction(
                         new BigDecimal("500"),
@@ -64,6 +73,7 @@ public class PriorityRulesTest {
                 )
         );
 
+        // Verify that the rules were evaluated in ascending priority order
         assertEquals(
                 List.of("priority1", "priority2"),
                 executionOrder

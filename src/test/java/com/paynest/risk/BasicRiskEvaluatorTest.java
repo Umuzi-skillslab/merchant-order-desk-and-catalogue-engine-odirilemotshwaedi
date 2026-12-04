@@ -9,6 +9,12 @@ import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Unit tests for the BasicRiskEvaluator class.
+ * These tests cover various scenarios to ensure that the risk evaluation logic
+ * behaves as expected based on transaction amount and frequency.
+ */
+
 class BasicRiskEvaluatorTest {
     
         private static final RiskConfig TEST_CONFIG =
@@ -19,6 +25,11 @@ class BasicRiskEvaluatorTest {
                         Duration.ofHours(24)
                 );
 
+        // Test cases for BasicRiskEvaluator
+
+        /**
+         * Test that a small transaction is evaluated as low risk.
+         */
         @Test
         void returnsLowRiskForSmallTransaction() {
 
@@ -40,6 +51,7 @@ class BasicRiskEvaluatorTest {
                         evaluator.evaluate(transaction));
         }
 
+        // Test that a medium transaction is evaluated as medium risk.
         @Test
         void returnsMediumRiskForMidValueTransaction() {
 
@@ -61,6 +73,7 @@ class BasicRiskEvaluatorTest {
                         evaluator.evaluate(transaction));
         }
 
+        // Test that a large transaction is evaluated as high risk.
         @Test
         void returnsHighRiskForLargeTransaction() {
 
@@ -82,6 +95,7 @@ class BasicRiskEvaluatorTest {
                         evaluator.evaluate(transaction));
         }
 
+        // Test that a high transaction frequency is evaluated as high risk.
         @Test
         void returnsHighRiskForHighTransactionFrequency() {
 
@@ -103,6 +117,7 @@ class BasicRiskEvaluatorTest {
                         evaluator.evaluate(transaction));
         }
 
+        // Test that a transaction at the medium threshold is evaluated as medium risk.
         @Test
         void returnsMediumRiskAtMediumThreshold() {
 
@@ -124,6 +139,7 @@ class BasicRiskEvaluatorTest {
                         evaluator.evaluate(transaction));
         }
 
+        // Test that a transaction at the high threshold is evaluated as high risk.
         @Test
         void returnsHighRiskAtHighThreshold() {
 

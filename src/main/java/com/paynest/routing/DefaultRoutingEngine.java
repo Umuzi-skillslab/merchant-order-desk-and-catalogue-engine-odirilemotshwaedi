@@ -64,6 +64,7 @@ public class DefaultRoutingEngine implements RoutingEngine {
                         rule.getClass().getSimpleName()
                                 + "="
                                 + matched);
+
         
                 if (matched && rule instanceof BankSupportRule) {
                         bankSupported = true;
