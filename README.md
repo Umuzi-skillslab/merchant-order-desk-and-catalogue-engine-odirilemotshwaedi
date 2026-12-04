@@ -119,16 +119,56 @@ PayNest/
 - Risk evaluation uses `RiskConfig` thresholds and `TransactionHistoryProvider`.
 - Provider classes model simulated availability and processing success; no external network calls are made.
 
+### Smart routing policy
+
+Rules are evaluated in ascending `priority()` order; lower numbers run first. The
+routing policy is:
+
+1. `BankSupportRule` determines whether the transaction bank is supported.
+2. `AmountRoutingRule` determines whether the amount is at or below the configured
+   routing threshold.
+3. `FallbackRule` applies only when the bank is supported and no primary amount
+   rule matched.
+
+Provider selection is provider-ID based, not list-position based. A primary
+amount match selects Provider A. If Provider A is unavailable, Provider B is
+used as the fallback. If no amount rule matches, Provider B is the fallback for
+a supported bank. Unsupported banks always return `NONE` and never set
+`fallbackUsed=true`.
+
+Example trace:
+
+```text
+[RouteDecision] provider=ProviderA rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false] fallback=false reason=Primary policy matched: amount 500 is at or below the configured threshold; ProviderA selected.
+```
+
+If Provider A is unavailable for that supported FNB transaction:
+
+```text
+[RouteDecision] provider=ProviderB rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false] fallback=true reason=ProviderA unavailable for the supported bank. Fallback ProviderB engaged.
+```
+
+### Risk policy
+
+`BasicRiskEvaluator` maps each transaction to LOW, MEDIUM, or HIGH using:
+
+- LOW: below the medium amount threshold and below the high-frequency threshold.
+- MEDIUM: amount at or above the medium threshold but below the high threshold.
+- HIGH: amount at or above the high threshold or bank frequency at or above the
+  configured threshold inside the history window.
+- Risk evaluation uses configurable transaction-amount thresholds and a configurable transaction-history window.
+- Recent transaction frequency is evaluated within the configured history window supplied by RiskConfig.
+
 ## Routing behaviour
 
 When routing is invoked, `DefaultRoutingEngine` evaluates the configured rules and returns a `RouteDecision`. The decision logger can print output such as:
 
 ```text
-[RouteDecision] provider=ProviderA rules=[BankSupportRule, AmountRoutingRule] fallback=false reason=ProviderA selected because the transaction matched the configured amount-routing rule.
+[RouteDecision] provider=ProviderA rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false] fallback=false reason=Primary policy matched: amount 500 is at or below the configured threshold; ProviderA selected.
 
-[RouteDecision] provider=ProviderB rules=[BankSupportRule] fallback=true reason=No primary routing rule qualified. Fallback ProviderB engaged.
+[RouteDecision] provider=ProviderB rules=[BankSupportRule=true, AmountRoutingRule=false, FallbackRule=true] fallback=true reason=No primary amount rule matched and ProviderA is not selected. Fallback ProviderB engaged.
 
-[RouteDecision] provider=NONE rules=[] fallback=false reason=Bank 'UNSUPPORTED_BANK' is not supported by any provider.
+[RouteDecision] provider=NONE rules=[BankSupportRule=false, AmountRoutingRule=true, FallbackRule=false] fallback=false reason=Bank 'UNSUPPORTED_BANK' is not supported by any provider.
 ```
 
 ### Example decisions
@@ -137,7 +177,10 @@ When routing is invoked, `DefaultRoutingEngine` evaluates the configured rules a
 Unsupported bank transaction
 Amount: R500.00
 Bank: UNSUPPORTED_BANK
-Applied rules: none
+Applied rules:
+- BankSupportRule=false
+- AmountRoutingRule=true
+- FallbackRule=false
 Provider selected: NONE
 Fallback used: false
 Reason: Bank 'UNSUPPORTED_BANK' is not supported by any provider.
@@ -158,16 +201,13 @@ Applied rules:
 - BankSupportRule
 Provider selected: ProviderB
 Fallback used: true
-Reason: No primary routing rule qualified. Fallback ProviderB engaged.
+Reason: No primary amount rule matched and ProviderA is not selected. Fallback ProviderB engaged.
 ```
 
 ## Testing
 
 ```bash
 # Run the complete test suite
-mvn test
-
-# Run tests and stop after a failure
 mvn test
 
 # Compile main and test sources without running tests
@@ -184,6 +224,8 @@ The automated test suite covers:
 - Amount-routing rules
 - Routing priority ordering
 - Provider failover scenarios
+- Provider selection independent of list order
 - Unsupported-bank handling
 - Risk evaluation
 - Transaction-frequency analysis
+- Provider and risk configuration validation

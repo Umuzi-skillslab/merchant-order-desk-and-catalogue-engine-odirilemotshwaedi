@@ -1,12 +1,13 @@
 package com.paynest.routing;
 
-import com.paynest.domain.Transaction;
 import com.paynest.config.RoutingConfig;
+import com.paynest.domain.Transaction;
 import com.paynest.providers.PaymentProvider;
 import com.paynest.providers.ProviderA;
 import com.paynest.providers.ProviderB;
 import com.paynest.rules.AmountRoutingRule;
 import com.paynest.rules.BankSupportRule;
+import com.paynest.rules.FallbackRule;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -17,29 +18,27 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Demonstrates the three required routing scenarios:
- * 1. Low amount transaction
- * 2. Unsupported bank
+ * Demonstrates the required routing scenarios:
+ * 1. Low-value routing
+ * 2. Unsupported bank handling
  * 3. Fallback routing
+ * 4. Provider unavailability
  */
 class RoutingDemonstrationTest {
 
-    /**
-     * Business rule:
-     * Supported low-value transactions should route normally.
-     */
     @Test
     void lowAmountTransactionRoutesSuccessfully() {
-        AmountRoutingRule matchingRule =
-                new AmountRoutingRule(1, routingConfig());
 
         PaymentProvider providerA = new ProviderA(true);
 
         RoutingEngine engine = new DefaultRoutingEngine(
-                List.of(supportedFnbRule(), matchingRule),
+                List.of(
+                        supportedFnbRule(),
+                        new AmountRoutingRule(1, routingConfig()),
+                        new FallbackRule(2)
+                ),
                 List.of(providerA)
         );
-        
 
         Transaction transaction = new Transaction(
                 new BigDecimal("500"),
@@ -48,21 +47,30 @@ class RoutingDemonstrationTest {
         );
 
         RouteDecision decision = engine.route(transaction);
-        
+
         assertNotNull(decision.getSelectedProvider());
         assertFalse(decision.isFallbackUsed());
+
+        assertEquals(
+                List.of(
+                        "BankSupportRule=true",
+                        "AmountRoutingRule=true",
+                        "FallbackRule=false"
+                ),
+                decision.getAppliedRules());
     }
 
-    /**
-     * Business rule:
-     * Unsupported banks must not be routed and must not use fallback.
-     */
     @Test
     void unsupportedBankReturnsNoProvider() {
+
         PaymentProvider providerA = new ProviderA(true);
 
         RoutingEngine engine = new DefaultRoutingEngine(
-                List.of(supportedFnbRule()),
+                List.of(
+                        supportedFnbRule(),
+                        new AmountRoutingRule(1, routingConfig()),
+                        new FallbackRule(2)
+                ),
                 List.of(providerA)
         );
 
@@ -76,22 +84,27 @@ class RoutingDemonstrationTest {
 
         assertNull(decision.getSelectedProvider());
         assertFalse(decision.isFallbackUsed());
+
+        assertEquals(
+                List.of(
+                        "BankSupportRule=false",
+                        "AmountRoutingRule=true",
+                        "FallbackRule=false"
+                ),
+                decision.getAppliedRules());
     }
 
-    /**
-     * Business rule:
-     * When the bank is supported but no primary routing rule matches,
-     * fallback routing should be used.
-     */
     @Test
-    void fallbackIsUsedWhenNoPrimaryRuleMatches() {
+    void fallbackRuleIsAppliedWhenNoPrimaryRuleMatches() {
+
         PaymentProvider providerA = new ProviderA(true);
         PaymentProvider providerB = new ProviderB(true);
 
         RoutingEngine engine = new DefaultRoutingEngine(
                 List.of(
                         supportedFnbRule(),
-                        new AmountRoutingRule(1, routingConfig())
+                        new AmountRoutingRule(1, routingConfig()),
+                        new FallbackRule(2)
                 ),
                 List.of(providerA, providerB)
         );
@@ -105,7 +118,117 @@ class RoutingDemonstrationTest {
         RouteDecision decision = engine.route(transaction);
 
         assertTrue(decision.isFallbackUsed());
-        assertNotNull(decision.getSelectedProvider());
+
+        assertEquals(
+                List.of(
+                        "BankSupportRule=true",
+                        "AmountRoutingRule=false",
+                        "FallbackRule=true"
+                ),
+                decision.getAppliedRules());
+
+        assertEquals(
+                ProviderB.class,
+                decision.getSelectedProvider().getClass());
+    }
+
+    @Test
+    void returnsNoProviderWhenProviderAAndProviderBUnavailable() {
+
+        PaymentProvider providerA = new ProviderA(false);
+        PaymentProvider providerB = new ProviderB(false);
+
+        RoutingEngine engine = new DefaultRoutingEngine(
+                List.of(
+                        supportedFnbRule(),
+                        new AmountRoutingRule(1, routingConfig()),
+                        new FallbackRule(2)
+                ),
+                List.of(providerA, providerB)
+        );
+
+        Transaction transaction = new Transaction(
+                new BigDecimal("500"),
+                "FNB",
+                Instant.now()
+        );
+
+        RouteDecision decision = engine.route(transaction);
+
+        assertNull(decision.getSelectedProvider());
+
+        assertFalse(decision.isFallbackUsed());
+
+        assertEquals(
+                "No payment provider is currently available.",
+                decision.getReason());
+
+        assertEquals(
+                List.of(
+                        "BankSupportRule=true",
+                        "AmountRoutingRule=true",
+                        "FallbackRule=false"
+                ),
+                decision.getAppliedRules());
+    }
+
+    @Test
+    void providerSelectionDoesNotDependOnListOrder() {
+
+        PaymentProvider providerB = new ProviderB(true);
+        PaymentProvider providerA = new ProviderA(true);
+
+        RoutingEngine engine = new DefaultRoutingEngine(
+                List.of(
+                        supportedFnbRule(),
+                        new AmountRoutingRule(1, routingConfig()),
+                        new FallbackRule(2)
+                ),
+                List.of(providerB, providerA)
+        );
+
+        RouteDecision decision = engine.route(
+                new Transaction(
+                        new BigDecimal("500"),
+                        "FNB",
+                        Instant.now()
+                )
+        );
+
+        assertEquals(
+                ProviderA.class,
+                decision.getSelectedProvider().getClass());
+        assertFalse(decision.isFallbackUsed());
+    }
+
+    @Test
+    void unavailableProviderAFallsBackToAvailableProviderB() {
+
+        PaymentProvider providerA = new ProviderA(false);
+        PaymentProvider providerB = new ProviderB(true);
+
+        RoutingEngine engine = new DefaultRoutingEngine(
+                List.of(
+                        supportedFnbRule(),
+                        new AmountRoutingRule(1, routingConfig()),
+                        new FallbackRule(2)
+                ),
+                List.of(providerA, providerB)
+        );
+
+        RouteDecision decision = engine.route(
+                new Transaction(
+                        new BigDecimal("500"),
+                        "FNB",
+                        Instant.now()
+                )
+        );
+
+        assertEquals(
+                ProviderB.class,
+                decision.getSelectedProvider().getClass());
+        assertTrue(decision.isFallbackUsed());
+        assertTrue(decision.getReason().contains("ProviderA unavailable"));
     }
 
     private static BankSupportRule supportedFnbRule() {
@@ -122,43 +245,4 @@ class RoutingDemonstrationTest {
                 Set.of("Capitec")
         );
     }
-
-    @Test
-    void returnsNoProviderWhenProviderAAndProviderBUnavailable() {
-
-        PaymentProvider providerA = new ProviderA(false);
-
-        PaymentProvider providerB = new ProviderB(false);
-
-        RoutingEngine engine = new DefaultRoutingEngine(
-                List.of(
-                        supportedFnbRule(),
-                        new AmountRoutingRule(
-                                1,
-                                routingConfig())
-                ),
-                List.of(
-                        providerA,
-                        providerB)
-        );
-
-        Transaction transaction = new Transaction(
-                new BigDecimal("500"),
-                "FNB",
-                Instant.now()
-        );
-
-        RouteDecision decision =
-                engine.route(transaction);
-
-        assertNull(decision.getSelectedProvider());
-        assertFalse(decision.isFallbackUsed());
-
-        assertEquals(
-                List.of(
-                        "BankSupportRule",
-                        "AmountRoutingRule"),
-                        decision.getAppliedRules());
-    }
 }
-

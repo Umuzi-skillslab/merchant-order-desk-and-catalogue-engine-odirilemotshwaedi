@@ -16,7 +16,10 @@ public class ProviderB extends BasePaymentProvider {
 
     @Override
     public boolean process(Transaction transaction) {
-        if (transaction == null || !isAvailable()){
+        if (transaction == null
+                || transaction.getAmount() == null
+                || transaction.getAmount().compareTo(java.math.BigDecimal.ZERO) <= 0
+                || !isAvailable()){
             return false;
         }
 

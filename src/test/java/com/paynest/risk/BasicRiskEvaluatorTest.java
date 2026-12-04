@@ -2,6 +2,7 @@ package com.paynest.risk;
 
 import com.paynest.domain.Transaction;
 import org.junit.jupiter.api.Test;
+import java.time.Duration;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -14,14 +15,15 @@ class BasicRiskEvaluatorTest {
                 new RiskConfig(
                         new BigDecimal("1000"),
                         new BigDecimal("5000"),
-                        10
+                        10,
+                        Duration.ofHours(24)
                 );
 
         @Test
         void returnsLowRiskForSmallTransaction() {
 
                 TransactionHistoryProvider historyProvider =
-                        bank -> 1;
+                        (bank, historyWindow) -> 1;
 
                 BasicRiskEvaluator evaluator =
                         new BasicRiskEvaluator(
@@ -42,7 +44,7 @@ class BasicRiskEvaluatorTest {
         void returnsMediumRiskForMidValueTransaction() {
 
                 TransactionHistoryProvider historyProvider =
-                        bank -> 2;
+                        (bank, historyWindow) -> 2;
 
                 BasicRiskEvaluator evaluator =
                         new BasicRiskEvaluator(
@@ -63,7 +65,7 @@ class BasicRiskEvaluatorTest {
         void returnsHighRiskForLargeTransaction() {
 
                 TransactionHistoryProvider historyProvider =
-                        bank -> 1;
+                        (bank, historyWindow) -> 1;
 
                 BasicRiskEvaluator evaluator =
                         new BasicRiskEvaluator(
@@ -84,7 +86,7 @@ class BasicRiskEvaluatorTest {
         void returnsHighRiskForHighTransactionFrequency() {
 
                 TransactionHistoryProvider historyProvider =
-                        bank -> 12;
+                        (bank, historyWindow) -> 12;
 
                 BasicRiskEvaluator evaluator =
                         new BasicRiskEvaluator(
@@ -105,7 +107,7 @@ class BasicRiskEvaluatorTest {
         void returnsMediumRiskAtMediumThreshold() {
 
                 TransactionHistoryProvider historyProvider =
-                        bank -> 1;
+                        (bank, historyWindow) -> 1;
 
                 BasicRiskEvaluator evaluator =
                         new BasicRiskEvaluator(
@@ -126,7 +128,7 @@ class BasicRiskEvaluatorTest {
         void returnsHighRiskAtHighThreshold() {
 
         TransactionHistoryProvider historyProvider =
-                bank -> 1;
+                (bank, historyWindow) -> 1;
 
         BasicRiskEvaluator evaluator =
                 new BasicRiskEvaluator(

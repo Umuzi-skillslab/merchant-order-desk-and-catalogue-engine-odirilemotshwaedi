@@ -19,4 +19,13 @@ public interface PaymentProvider {
      * @return true if this provider is currently available for routing
      */
     boolean isAvailable();
+
+    /**
+     * Stable provider identifier for routing policy and audit output.
+     * Concrete providers may override this; custom implementations default
+     * to their class name.
+     */
+    default String providerId() {
+        return getClass().getSimpleName();
+    }
 }

@@ -19,12 +19,19 @@ public class BasicRiskEvaluator implements RiskEvaluator {
 
     @Override
     public RiskLevel evaluate(Transaction transaction) {
+        if (transaction == null) {
+            throw new IllegalArgumentException("Transaction is required.");
+        }
+        if (historyProvider == null) {
+            throw new IllegalStateException("Transaction history provider is required.");
+        }
 
-        int frequency =
-                historyProvider.countRecentTransactions(
-                        transaction.getBank());
+        int recentCount =
+        historyProvider.recentTransactionCount(
+                transaction.getBank(),
+                riskConfig.getHistoryWindow());
 
-        if (frequency >= riskConfig.getHighFrequencyThreshold()) {
+        if (recentCount >= riskConfig.getHighFrequencyThreshold()) {
             return RiskLevel.HIGH;
         }
 

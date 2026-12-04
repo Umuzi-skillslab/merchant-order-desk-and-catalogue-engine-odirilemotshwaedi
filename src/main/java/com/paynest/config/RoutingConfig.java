@@ -1,13 +1,8 @@
 package com.paynest.config;
 
 import java.math.BigDecimal;
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.Set;
 
-/**
- * Immutable routing configuration.
- */
 public final class RoutingConfig {
 
     private final BigDecimal amountThreshold;
@@ -20,12 +15,8 @@ public final class RoutingConfig {
             Set<String> providerBBanks) {
 
         this.amountThreshold = amountThreshold;
-
-        this.providerABanks = Collections.unmodifiableSet(
-                new HashSet<>(providerABanks));
-
-        this.providerBBanks = Collections.unmodifiableSet(
-                new HashSet<>(providerBBanks));
+        this.providerABanks = Set.copyOf(providerABanks);
+        this.providerBBanks = Set.copyOf(providerBBanks);
     }
 
     public BigDecimal getAmountThreshold() {
