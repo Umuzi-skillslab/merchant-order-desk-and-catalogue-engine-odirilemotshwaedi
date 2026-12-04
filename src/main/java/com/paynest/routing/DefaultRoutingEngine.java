@@ -85,16 +85,10 @@ public class DefaultRoutingEngine implements RoutingEngine {
                         ? providers.get(1)
                         : null;
 
-        PaymentProvider providerC =
-                providers.size() > 2
-                        ? providers.get(2)
-                        : null;
-
         /*
          * Primary routing policy:
          * Amount rule match -> ProviderA
          * Otherwise -> fallback to ProviderB
-         * If ProviderA and providerB are unavailable -> fallback to ProviderC
          * If no provider is available -> no provider selected
          */
 
@@ -116,15 +110,6 @@ public class DefaultRoutingEngine implements RoutingEngine {
                 return new RouteDecision(
                         providerB,
                         "ProviderA unavailable. Fallback ProviderB engaged.",
-                        appliedRules,
-                        true
-                );
-            }
-
-            if (providerC != null && providerC.isAvailable()) {
-                return new RouteDecision(
-                        providerC,
-                        "ProviderA and ProviderB unavailable. Fallback ProviderC engaged.",
                         appliedRules,
                         true
                 );

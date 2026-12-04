@@ -19,7 +19,7 @@ The project uses Maven and Java 21. Its object-oriented design separates domain 
   - PayPal
   - Digital Wallet
 - **Provider routing** - Match bank-support and amount rules, then select an available provider.
-- **Fallback routing** - Fall back from Provider A to Provider B or Provider C when configured providers are unavailable.
+- **Fallback routing** - Fall back from Provider A to Provider B when configured providers are unavailable.
 - **Risk evaluation** - Classify transactions as low, medium, or high risk using amount and recent-frequency thresholds.
 - **Input validation** - Reject missing products and invalid quantities.
 - **Extensible architecture** - Checkout, routing, risk evaluation, and providers depend on interfaces or abstractions.
@@ -87,7 +87,7 @@ PayNest/
 │   ├── domain/       # Customers, orders, products, and transactions
 │   ├── helperMethod/ # Shared helpers such as currency formatting
 │   ├── payment/      # Checkout payment methods
-│   ├── providers/    # Simulated payment providers A, B, and C
+│   ├── providers/    # Simulated payment providers A and B
 │   ├── risk/         # Risk thresholds and evaluation
 │   ├── routing/      # Routing engine and route decisions
 │   ├── rules/        # Bank support, amount, and fallback rules
@@ -115,7 +115,7 @@ PayNest/
 - Routing rules are sorted by priority.
 - A supported bank is required before provider routing proceeds.
 - A matching amount rule attempts Provider A first.
-- Provider B is the fallback after Provider A is unavailable. Provider C is used if both A and B are unavailable.
+- Provider B is the fallback after Provider A is unavailable.
 - Risk evaluation uses `RiskConfig` thresholds and `TransactionHistoryProvider`.
 - Provider classes model simulated availability and processing success; no external network calls are made.
 

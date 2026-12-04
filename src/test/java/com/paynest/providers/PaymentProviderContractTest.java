@@ -15,7 +15,6 @@ class PaymentProviderContractTest {
 
         assertTrue(new ProviderA(true).isAvailable());
         assertTrue(new ProviderB(true).isAvailable());
-        assertTrue(new ProviderC(true).isAvailable());
     }
 
     @Test
@@ -23,7 +22,6 @@ class PaymentProviderContractTest {
 
         assertFalse(new ProviderA(false).isAvailable());
         assertFalse(new ProviderB(false).isAvailable());
-        assertFalse(new ProviderC(false).isAvailable());
     }
 
     @Test
@@ -31,15 +29,12 @@ class PaymentProviderContractTest {
 
         ProviderA providerA = new ProviderA(true);
         ProviderB providerB = new ProviderB(true);
-        ProviderC providerC = new ProviderC(true);
 
         providerA.setAvailable(false);
         providerB.setAvailable(false);
-        providerC.setAvailable(false);
 
         assertFalse(providerA.isAvailable());
         assertFalse(providerB.isAvailable());
-        assertFalse(providerC.isAvailable());
     }
 
     @Test
@@ -53,7 +48,6 @@ class PaymentProviderContractTest {
 
         assertTrue(new ProviderA(true).process(transaction));
         assertTrue(new ProviderB(true).process(transaction));
-        assertTrue(new ProviderC(true).process(transaction));
     }
 
     @Test
@@ -67,7 +61,6 @@ class PaymentProviderContractTest {
 
         assertFalse(new ProviderA(false).process(transaction));
         assertFalse(new ProviderB(false).process(transaction));
-        assertFalse(new ProviderC(false).process(transaction));
     }
 
     @Test
@@ -75,6 +68,5 @@ class PaymentProviderContractTest {
 
         assertFalse(new ProviderA(true).process(null));
         assertFalse(new ProviderB(true).process(null));
-        assertFalse(new ProviderC(true).process(null));
     }
 }
