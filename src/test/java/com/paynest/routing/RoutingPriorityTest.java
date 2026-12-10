@@ -103,77 +103,77 @@ class RoutingPriorityTest {
         @Test
         void equalPriorityRulesMaintainInsertionOrder() {
 
-        List<String> executionOrder =
-                new ArrayList<>();
+                List<String> executionOrder =
+                        new ArrayList<>();
 
-        RoutingRule firstRule =
-                new RoutingRule() {
+                RoutingRule firstRule =
+                        new RoutingRule() {
 
-                        @Override
-                        public boolean matches(
-                                Transaction transaction) {
+                                @Override
+                                public boolean matches(
+                                        Transaction transaction) {
 
-                        executionOrder.add("first");
-                        return false;
-                        }
+                                executionOrder.add("first");
+                                return false;
+                                }
 
-                        @Override
-                        public int priority() {
-                        return 1;
-                        }
+                                @Override
+                                public int priority() {
+                                return 1;
+                                }
 
-                        @Override
-                        public RuleType ruleType() {
-                        return RuleType.PRIMARY_ROUTE;
-                        }
-                };
+                                @Override
+                                public RuleType ruleType() {
+                                return RuleType.PRIMARY_ROUTE;
+                                }
+                        };
 
-        RoutingRule secondRule =
-                new RoutingRule() {
+                RoutingRule secondRule =
+                        new RoutingRule() {
 
-                        @Override
-                        public boolean matches(
-                                Transaction transaction) {
+                                @Override
+                                public boolean matches(
+                                        Transaction transaction) {
 
-                        executionOrder.add("second");
-                        return false;
-                        }
+                                executionOrder.add("second");
+                                return false;
+                                }
 
-                        @Override
-                        public int priority() {
-                        return 1;
-                        }
+                                @Override
+                                public int priority() {
+                                return 1;
+                                }
 
-                        @Override
-                        public RuleType ruleType() {
-                        return RuleType.PRIMARY_ROUTE;
-                        }
-                };
+                                @Override
+                                public RuleType ruleType() {
+                                return RuleType.PRIMARY_ROUTE;
+                                }
+                        };
 
-        RoutingEngine engine =
-                new DefaultRoutingEngine(
-                        routingConfig(),
-                        List.of(
-                                firstRule,
-                                secondRule
-                        ),
-                        List.of()
+                RoutingEngine engine =
+                        new DefaultRoutingEngine(
+                                routingConfig(),
+                                List.of(
+                                        firstRule,
+                                        secondRule
+                                ),
+                                List.of()
+                        );
+
+                engine.route(
+                        new Transaction(
+                                new BigDecimal("500"),
+                                "FNB",
+                                Instant.now()
+                        )
                 );
 
-        engine.route(
-                new Transaction(
-                        new BigDecimal("500"),
-                        "FNB",
-                        Instant.now()
-                )
-        );
-
-        assertEquals(
-                List.of(
-                        "first",
-                        "second"
-                ),
-                executionOrder);
+                assertEquals(
+                        List.of(
+                                "first",
+                                "second"
+                        ),
+                        executionOrder);
         }
 
         private static RoutingConfig routingConfig() {

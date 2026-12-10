@@ -18,11 +18,11 @@ The project uses Maven and Java 21. Its object-oriented design separates domain 
   - Electronic Funds Transfer (EFT)
   - PayPal
   - Digital Wallet
-- **Provider routing** - Match bank-support and amount rules, then select an available provider.
-- **Fallback routing** - Fall back from Provider A to Provider B when configured providers are unavailable.
+- **Provider routing** - Match configured provider bank support and amount rules, then select an available provider by provider ID.
+- **Fallback routing** - Select a configured fallback provider when the primary provider cannot be used because it is unavailable, does not support the transaction bank, or no primary routing decision can be completed.
 - **Risk evaluation** - Classify transactions as low, medium, or high risk using amount and recent-frequency thresholds.
 - **Input validation** - Reject missing products and invalid quantities.
-- **Extensible architecture** - Checkout, routing, risk evaluation, and providers depend on interfaces or abstractions. New providers can be added by implementing PaymentProvider and updating routing configuration without changing the transaction or risk model.
+- **Extensible architecture** - Checkout, routing, risk evaluation, and providers depend on interfaces or abstractions. New providers can be added by implementing PaymentProvider and registering a corresponding ProviderConfig entry without changing the transaction or risk model.
 
 ## Requirements
 
@@ -105,39 +105,67 @@ PayNest/
 
 ## Design notes
 
-- Product prices and order totals use `BigDecimal` to avoid floating-point money calculations.
+- Product prices and order totals use BigDecimal to avoid floating-point money calculations.
 - Order items validate that products are present and quantities are positive.
-- The catalogue validates products and returns `Optional` for lookups that may not find a match.
+- The catalogue validates products and returns Optional for lookups that may not find a match.
 - Receipt rendering returns a string; the application is responsible for printing it.
-- Payment implementations share the `PaymentMethod` interface.
-- Checkout depends on `PaymentMethod`, not concrete payment classes.
+- Payment implementations share the PaymentMethod interface.
+- Checkout depends on PaymentMethod, not concrete payment classes.
 - To add a new payment rail, create a class that implements PaymentMethod and wire that implementation into PayNestApplication.
 - Routing rules are sorted in ascending priority order.
-- `RouteDecision` records rule results, provider availability and bank-support checks, and the actual fallback action.
-- A bank must be present in at least one configured provider bank set before routing proceeds.
-- A matching amount rule tries the configured primary provider first, provided it is registered, available, and supports the transaction bank.
-- The configured fallback provider is selected only when it is registered, available, and supports the transaction bank.
-- Risk evaluation uses `RiskConfig` thresholds and `TransactionHistoryProvider`.
-- Adding a provider requires a provider implementation, configuration, and a routing policy that assigns its role. Transaction and risk models remain independent of provider identity.
+- RouteDecision records rule results, provider availability checks, provider bank-support checks, provider failover events, and the actual fallback action.
+- RoutingConfig stores routing policy and maps provider IDs to immutable ProviderConfig entries.
+- ProviderConfig defines which banks each provider supports and normalizes configured bank names to uppercase.
+- BankSupportRule evaluates provider eligibility using ProviderConfig rather than provider-specific logic.
+- Provider selection is performed by provider ID and does not depend on list position.
+- A matching amount rule attempts the configured primary provider first, provided it is registered, available, and supports the transaction bank.
+- A configured fallback provider is selected only when it is registered, available, and supports the transaction bank.
+- Risk evaluation uses RiskConfig thresholds and TransactionHistoryProvider.
+- Adding a provider requires a provider implementation, a ProviderConfig entry, and a routing policy assignment. Transaction and risk models remain independent of provider identity.
 
 ### Smart routing policy
 
-Rules run in ascending `priority()` order (lower numbers first):
+RoutingConfig stores:
 
-1. Priority `0`: `BankSupportRule` accepts a bank if either configured provider bank set contains it.
-2. Priority `1`: `AmountRoutingRule` matches when the amount is at or below the configured threshold.
-3. Priority `2`: `FallbackRule` matches only for a supported bank when the amount rule did not match.
+- amount threshold
+- primary provider ID
+- fallback provider ID
+- a map of provider IDs to immutable ProviderConfig entries
 
-Provider selection is by configured provider ID, never list position. Provider
-B is not a universal fallback: it can only be selected if registered, available,
-and configured for the transaction bank. This applies both when the amount
-rule misses and when Provider A is unavailable or does not support the bank.
-If no eligible provider is found, the decision selects `NONE` and sets
-`fallbackUsed=false`.
+ProviderConfig contains:
 
-`FallbackRule=false` during Provider A failover is intentional: that rule
-represents the amount-threshold fallback predicate. The separate
-`fallbackAction=ProviderB` and `providerChecks` record the actual failover.
+- provider ID
+- supported-bank set
+
+ProviderConfig is the authoritative source of provider bank eligibility during routing decisions.
+
+Configured bank names are normalized to uppercase during configuration construction.
+
+Rules run in ascending priority() order (lower numbers first):
+
+1. Priority 0: BankSupportRule accepts a transaction if the bank exists in at least one configured ProviderConfig entry.
+2. Priority 1: AmountRoutingRule matches when the transaction amount is at or below the configured threshold.
+3. Priority 2: FallbackRule matches only when the bank is supported and the primary amount rule did not match.
+
+Provider selection is determined by configured provider ID, never provider list position.
+
+The configured primary provider is selected only if it is:
+
+- registered
+- available
+- configured for the transaction bank
+
+The configured fallback provider is selected only if it is:
+
+- registered
+- available
+- configured for the transaction bank
+
+Provider B is not a universal fallback. Any provider selected as a fallback must satisfy the same eligibility requirements as the primary provider.
+
+If fallback routing is attempted but no eligible fallback provider is available, the decision selects NONE and records fallbackUsed=true. This indicates that fallback routing was reached even though no provider could ultimately be selected.
+
+FallbackRule=false during Provider A failover is intentional. The rule represents only the amount-threshold fallback predicate. Availability-based failover is recorded separately through ProviderFailover=true, providerChecks, fallbackAction, and fallbackUsed.
 
 #### Reproducible routing examples
 
@@ -179,7 +207,7 @@ The test fixtures use these configurations:
 - Availability: Provider A and Provider B registered and available
 
 ```text
-[RouteDecision] provider=ProviderB rules=[BankSupportRule=true, AmountRoutingRule=false, FallbackRule=true] providerChecks=[ProviderB.available=true, ProviderB.supportsBank=true] fallbackAction=ProviderB fallback=true reason=No primary amount rule matched and ProviderA is not selected. Fallback ProviderB engaged.
+[RouteDecision] provider=ProviderB rules=[BankSupportRule=true, AmountRoutingRule=false, FallbackRule=true, ProviderFailover=true] providerChecks=[ProviderB.available=true, ProviderB.supportsBank=true] fallbackAction=ProviderB fallback=true reason=No primary amount rule matched and ProviderA is not selected. Fallback ProviderB engaged.
 ```
 
 **Provider A unavailable**
@@ -189,7 +217,7 @@ The test fixtures use these configurations:
 - Availability: Provider A registered but unavailable; Provider B registered and available
 
 ```text
-[RouteDecision] provider=ProviderB rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false] providerChecks=[ProviderA.available=false, ProviderA.supportsBank=true, ProviderB.available=true, ProviderB.supportsBank=true] fallbackAction=ProviderB fallback=true reason=ProviderA unavailable or unsupported for bank FNB. Fallback ProviderB engaged.
+[RouteDecision] provider=ProviderB rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false, ProviderFailover=true] providerChecks=[ProviderA.available=false, ProviderA.supportsBank=true, ProviderB.available=true, ProviderB.supportsBank=true] fallbackAction=ProviderB fallback=true reason=ProviderA unavailable or unsupported for bank FNB. Fallback ProviderB engaged.
 ```
 
 **Bank supported only by Provider B**
@@ -199,17 +227,17 @@ The test fixtures use these configurations:
 - Availability: Both providers registered and available; only Provider B supports `CAPITEC`
 
 ```text
-[RouteDecision] provider=ProviderB rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false] providerChecks=[ProviderA.available=true, ProviderA.supportsBank=false, ProviderB.available=true, ProviderB.supportsBank=true] fallbackAction=ProviderB fallback=true reason=ProviderA unavailable or unsupported for bank CAPITEC. Fallback ProviderB engaged.
+[RouteDecision] provider=ProviderB rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false, ProviderFailover=true] providerChecks=[ProviderA.available=true, ProviderA.supportsBank=false, ProviderB.available=true, ProviderB.supportsBank=true] fallbackAction=ProviderB fallback=true reason=ProviderA unavailable or unsupported for bank CAPITEC. Fallback ProviderB engaged.
 ```
 
 **Fallback provider does not support the bank**
 
 - Config: Standard
-- Transaction: amount `500`, bank `FNB`, timestamp `2026-12-08T12:00:00Z`
-- Availability: Provider A unavailable; Provider B available, but configured only for `CAPITEC`
+- Transaction: amount 500, bank FNB, timestamp 2026-12-08T12:00:00Z
+- Availability: Provider A unavailable; Provider B available, but configured only for CAPITEC
 
 ```text
-[RouteDecision] provider=NONE rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false] providerChecks=[ProviderA.available=false, ProviderA.supportsBank=true, ProviderB.available=true, ProviderB.supportsBank=false] fallbackAction=not-selected fallback=false reason=No primary provider qualified and no eligible fallback provider was available.
+[RouteDecision] provider=NONE rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false, ProviderFailover=true] providerChecks=[ProviderA.available=false, ProviderA.supportsBank=true, ProviderB.available=true, ProviderB.supportsBank=false] fallbackAction=not-selected fallback=true reason=No primary provider qualified and no eligible fallback provider was available.
 ```
 
 Each trace includes the inputs, provider configuration, availability state,
@@ -235,19 +263,23 @@ mvn clean test
 # Compile main and test sources without running tests
 mvn test-compile
 ```
-
 The automated test suite covers:
 
 - Product and order validation
 - Receipt generation
 - Payment-method behaviour
 - Provider availability and processing
+- Provider configuration validation
+- Provider eligibility checks
 - Bank-support rules
 - Amount-routing rules
 - Routing priority ordering
+- Equal-priority routing rule ordering
 - Provider failover scenarios
+- Fallback-provider eligibility validation
 - Provider selection independent of list order
 - Unsupported-bank handling
+- Routing audit trails and provider-check recording
 - Risk evaluation
 - Transaction-frequency analysis
-- Provider and risk configuration validation
+- Risk configuration validation

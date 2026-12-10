@@ -6,9 +6,10 @@ import java.util.Map;
 public final class RoutingConfig {
 
     private final BigDecimal amountThreshold;
+    private final Map<String, ProviderConfig> providers;
+    
     private final String primaryProviderId;
     private final String fallbackProviderId;
-    private final Map<String, ProviderConfig> providers;
 
     public RoutingConfig(
             BigDecimal amountThreshold,

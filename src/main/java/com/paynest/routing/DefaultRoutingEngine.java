@@ -98,180 +98,189 @@ public class DefaultRoutingEngine implements RoutingEngine {
 
                                 fallbackAttempted = true;
                         }
-        }
+                }
 
-        /*
-         * Unsupported bank.
-         */
-        if (!bankSupported) {
-
-                return new RouteDecision(
-                        null,
-                        "Bank '" + transaction.getBank()
-                                + "' is not supported by any provider.",
-                        appliedRules,
-                        List.of(),
-                        "not-used",
-                        false
-                );
-        }
-
-        PaymentProvider primaryProvider =
-                findProvider(
-                        routingConfig.getPrimaryProviderId());
-
-        PaymentProvider fallbackProvider =
-                findProvider(
-                        routingConfig.getFallbackProviderId());
-
-        String primaryProviderName =
-                primaryProvider != null
-                        ? primaryProvider.providerId()
-                        : routingConfig.getPrimaryProviderId();
-
-        String fallbackProviderName =
-                fallbackProvider != null
-                        ? fallbackProvider.providerId()
-                        : routingConfig.getFallbackProviderId();
-
-        List<String> providerChecks =
-                new ArrayList<>();
-
-        /*
-         * Primary routing path.
-         */
-        if (amountRuleMatched) {
-
-                boolean primaryAvailable =
-                        checkAvailability(
-                                primaryProvider,
-                                routingConfig.getPrimaryProviderId(),
-                                providerChecks);
-                boolean primarySupportsBank =
-                        checkBankSupport(
-                                primaryProvider,
-                                routingConfig.getPrimaryProviderId(),
-                                transaction.getBank(),
-                                providerChecks);
-
-                if (primaryAvailable && primarySupportsBank) {
+                /*
+                * Unsupported bank.
+                */
+                if (!bankSupported) {
 
                         return new RouteDecision(
-                                primaryProvider,
-                                "Primary policy matched: amount "
-                                        + transaction.getAmount()
-                                        + " is at or below the configured threshold; "
-                                        + primaryProviderName
-                                        + " selected.",
+                                null,
+                                "Bank '" + transaction.getBank()
+                                        + "' is not supported by any provider.",
                                 appliedRules,
-                                providerChecks,
+                                List.of(),
                                 "not-used",
                                 false
                         );
                 }
 
-                boolean fallbackAvailable =
-                        checkAvailability(
-                                fallbackProvider,
-                                routingConfig.getFallbackProviderId(),
-                                providerChecks);
-                boolean fallbackSupportsBank =
-                        checkBankSupport(
-                                fallbackProvider,
-                                routingConfig.getFallbackProviderId(),
-                                transaction.getBank(),
-                                providerChecks);
+                PaymentProvider primaryProvider =
+                        findProvider(
+                                routingConfig.getPrimaryProviderId());
 
-                if (fallbackAvailable && fallbackSupportsBank) {
+                PaymentProvider fallbackProvider =
+                        findProvider(
+                                routingConfig.getFallbackProviderId());
+
+                String primaryProviderName =
+                        primaryProvider != null
+                                ? primaryProvider.providerId()
+                                : routingConfig.getPrimaryProviderId();
+
+                String fallbackProviderName =
+                        fallbackProvider != null
+                                ? fallbackProvider.providerId()
+                                : routingConfig.getFallbackProviderId();
+
+                List<String> providerChecks =
+                        new ArrayList<>();
+
+                /*
+                * Primary routing path.
+                */
+                if (amountRuleMatched) {
+
+                        boolean primaryAvailable =
+                                checkAvailability(
+                                        primaryProvider,
+                                        routingConfig.getPrimaryProviderId(),
+                                        providerChecks);
+                        boolean primarySupportsBank =
+                                checkBankSupport(
+                                        primaryProvider,
+                                        routingConfig.getPrimaryProviderId(),
+                                        transaction.getBank(),
+                                        providerChecks);
+
+                        if (primaryAvailable && primarySupportsBank) {
+
+                                return new RouteDecision(
+                                        primaryProvider,
+                                        "Primary policy matched: amount "
+                                                + transaction.getAmount()
+                                                + " is at or below the configured threshold; "
+                                                + primaryProviderName
+                                                + " selected.",
+                                        appliedRules,
+                                        providerChecks,
+                                        "not-used",
+                                        false
+                                );
+                        }
+
+                        boolean fallbackAvailable =
+                                checkAvailability(
+                                        fallbackProvider,
+                                        routingConfig.getFallbackProviderId(),
+                                        providerChecks);
+                        boolean fallbackSupportsBank =
+                                checkBankSupport(
+                                        fallbackProvider,
+                                        routingConfig.getFallbackProviderId(),
+                                        transaction.getBank(),
+                                        providerChecks);
+
+                        if (fallbackAvailable && fallbackSupportsBank) {
+
+                                recordFailover(appliedRules);
+
+                                return new RouteDecision(
+                                        fallbackProvider,
+                                        primaryProviderName
+                                                + " unavailable or unsupported for bank "
+                                                + transaction.getBank()
+                                                + ". Fallback "
+                                                + fallbackProviderName
+                                                + " engaged.",
+                                        appliedRules,
+                                        providerChecks,
+                                        fallbackProviderName,
+                                        true
+                                );
+                        }
 
                         return new RouteDecision(
-                                fallbackProvider,
-                                primaryProviderName
-                                        + " unavailable or unsupported for bank "
-                                        + transaction.getBank()
-                                        + ". Fallback "
-                                        + fallbackProviderName
-                                        + " engaged.",
+                                null,
+                                "No primary provider qualified and no eligible fallback provider was available.",
                                 appliedRules,
                                 providerChecks,
-                                fallbackProviderName,
+                                "not-selected",
                                 true
                         );
                 }
 
-                return new RouteDecision(
-                        null,
-                        "No primary provider qualified and no eligible fallback provider was available.",
-                        appliedRules,
-                        providerChecks,
-                        "not-selected",
-                        true
-                );
-        }
+                /*
+                * Explicit fallback path.
+                */
+                if (fallbackAttempted) {
 
-        /*
-         * Explicit fallback path.
-         */
-        if (fallbackAttempted) {
+                        boolean fallbackAvailable =
+                                checkAvailability(
+                                        fallbackProvider,
+                                        routingConfig.getFallbackProviderId(),
+                                        providerChecks);
+                        boolean fallbackSupportsBank =
+                                checkBankSupport(
+                                        fallbackProvider,
+                                        routingConfig.getFallbackProviderId(),
+                                        transaction.getBank(),
+                                        providerChecks);
 
-                boolean fallbackAvailable =
-                        checkAvailability(
-                                fallbackProvider,
-                                routingConfig.getFallbackProviderId(),
-                                providerChecks);
-                boolean fallbackSupportsBank =
-                        checkBankSupport(
-                                fallbackProvider,
-                                routingConfig.getFallbackProviderId(),
-                                transaction.getBank(),
-                                providerChecks);
+                        if (fallbackAvailable && fallbackSupportsBank) {
 
-                if (fallbackAvailable && fallbackSupportsBank) {
+                                recordFailover(appliedRules);
+
+                                return new RouteDecision(
+                                        fallbackProvider,
+                                        "No primary amount rule matched and "
+                                                + primaryProviderName
+                                                + " is not selected. Fallback "
+                                                + fallbackProviderName
+                                                + " engaged.",
+                                        appliedRules,
+                                        providerChecks,
+                                        fallbackProviderName,
+                                        true
+                                );
+                        }
 
                         return new RouteDecision(
-                                fallbackProvider,
-                                "No primary amount rule matched and "
-                                        + primaryProviderName
-                                        + " is not selected. Fallback "
-                                        + fallbackProviderName
-                                        + " engaged.",
+                                null,
+                                "Fallback routing was attempted but no eligible fallback provider was available.",
                                 appliedRules,
                                 providerChecks,
-                                fallbackProviderName,
+                                "not-selected",
                                 true
                         );
                 }
 
-                return new RouteDecision(
-                        null,
-                        "Fallback routing was attempted but no eligible fallback provider was available.",
-                        appliedRules,
-                        providerChecks,
-                        "not-selected",
-                        true
-                );
-        }
-
+                /*
+                * Defensive branch.
+                * A supported bank reached routing evaluation but no
+                * eligible provider could be selected.
+                */
                 return new RouteDecision(
                         null,
                         "Bank is supported but no eligible provider is available.",
                         appliedRules,
                         providerChecks,
-                        "not-used",
-                        false
+                        "not-selected",
+                        true
                 );
         }
 
         private PaymentProvider findProvider(
-                    String providerId) {
+                        String providerId) {
 
-                for (PaymentProvider provider : providers) {
+                        for (PaymentProvider provider : providers) {
 
-                    if (providerId.equals(
-                            provider.providerId())) {
+                        if (providerId.equals(
+                                provider.providerId())) {
 
-                        return provider;
-                }
+                                return provider;
+                        }
                 }
 
                 return null;
@@ -318,4 +327,11 @@ public class DefaultRoutingEngine implements RoutingEngine {
 
                 return supported;
         }
+
+        private void recordFailover(
+                        List<String> appliedRules) {
+
+                appliedRules.add(
+                        "ProviderFailover=true");
+                }
 }
