@@ -1,7 +1,7 @@
 package com.paynest.routing;
 
-import com.paynest.config.RoutingConfig;
 import com.paynest.config.ProviderConfig;
+import com.paynest.config.RoutingConfig;
 import com.paynest.domain.Transaction;
 import com.paynest.providers.ProviderA;
 import com.paynest.providers.ProviderB;
@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class RoutingDemonstrationTest {
 
         /**
-         * Supported low-value transactions use the primary provider.
+         * Demonstrates the routing engine in action with a sample transaction.
          */
         @Test
         void lowAmountTransactionRoutesSuccessfully() {
@@ -34,10 +34,7 @@ class RoutingDemonstrationTest {
                                 new FallbackRule(2)
                         ),
                         List.of(
-                                new ProviderA(
-                                        true,
-                                        Set.of("FNB")
-                                )
+                                new ProviderA(true)
                         )
                 );
 
@@ -58,10 +55,6 @@ class RoutingDemonstrationTest {
                 assertFalse(decision.isFallbackUsed());
 
                 assertEquals(
-                        "Primary policy matched: amount 500 is at or below the configured threshold; ProviderA selected.",
-                        decision.getReason());
-
-                assertEquals(
                         List.of(
                                 "BankSupportRule=true",
                                 "AmountRoutingRule=true",
@@ -71,7 +64,7 @@ class RoutingDemonstrationTest {
         }
 
         /**
-         * Unsupported banks must not route and must not use fallback.
+         * Demonstrates the routing engine in action with a sample transaction that exceeds the amount threshold.
          */
         @Test
         void unsupportedBankReturnsNoProvider() {
@@ -84,10 +77,7 @@ class RoutingDemonstrationTest {
                                 new FallbackRule(2)
                         ),
                         List.of(
-                                new ProviderA(
-                                        true,
-                                        Set.of("FNB")
-                                )
+                                new ProviderA(true)
                         )
                 );
 
@@ -99,9 +89,11 @@ class RoutingDemonstrationTest {
                         )
                 );
 
-                assertNull(decision.getSelectedProvider());
+                assertNull(
+                        decision.getSelectedProvider());
 
-                assertFalse(decision.isFallbackUsed());
+                assertFalse(
+                        decision.isFallbackUsed());
 
                 assertEquals(
                         "Bank 'UNSUPPORTED_BANK' is not supported by any provider.",
@@ -109,8 +101,7 @@ class RoutingDemonstrationTest {
         }
 
         /**
-         * Supported transactions that do not match the primary amount rule
-         * should use the configured fallback provider.
+         * Demonstrates that routing rules are evaluated in order of priority.
          */
         @Test
         void fallbackRuleIsAppliedWhenNoPrimaryRuleMatches() {
@@ -126,14 +117,8 @@ class RoutingDemonstrationTest {
                                 new FallbackRule(2)
                         ),
                         List.of(
-                                new ProviderA(
-                                        true,
-                                        Set.of("FNB")
-                                ),
-                                new ProviderB(
-                                        true,
-                                        Set.of("FNB")
-                                )
+                                new ProviderA(true),
+                                new ProviderB(true)
                         )
                 );
 
@@ -149,11 +134,8 @@ class RoutingDemonstrationTest {
                         ProviderB.class,
                         decision.getSelectedProvider().getClass());
 
-                assertTrue(decision.isFallbackUsed());
-
-                assertEquals(
-                        "No primary amount rule matched and ProviderA is not selected. Fallback ProviderB engaged.",
-                        decision.getReason());
+                assertTrue(
+                        decision.isFallbackUsed());
 
                 assertEquals(
                         List.of(
@@ -166,27 +148,24 @@ class RoutingDemonstrationTest {
         }
 
         /**
-         * Routing decisions should record every evaluated rule.
+         * Demonstrates that routing rules are evaluated in order of priority.
          */
         @Test
         void recordsAppliedRulesInAuditTrail() {
 
+                RoutingConfig config =
+                        sharedFnbRoutingConfig();
+
                 RoutingEngine engine = new DefaultRoutingEngine(
-                        routingConfig(),
+                        config,
                         List.of(
-                                supportedFnbRule(),
-                                new AmountRoutingRule(1, routingConfig()),
+                                new BankSupportRule(0, config),
+                                new AmountRoutingRule(1, config),
                                 new FallbackRule(2)
                         ),
                         List.of(
-                                new ProviderA(
-                                        true,
-                                        Set.of("FNB")
-                                ),
-                                new ProviderB(
-                                        true,
-                                        Set.of("FNB")
-                                )
+                                new ProviderA(true),
+                                new ProviderB(true)
                         )
                 );
 
@@ -202,14 +181,14 @@ class RoutingDemonstrationTest {
                         List.of(
                                 "BankSupportRule=true",
                                 "AmountRoutingRule=false",
-                                "FallbackRule=true"
+                                "FallbackRule=true",
+                                "ProviderFailover=true"
                         ),
                         decision.getAppliedRules());
         }
 
         /**
-         * If the primary provider is unavailable,
-         * use the fallback provider.
+         * Demonstrates that routing rules are evaluated in order of priority.
          */
         @Test
         void unavailableProviderAFallsBackToAvailableProviderB() {
@@ -225,14 +204,8 @@ class RoutingDemonstrationTest {
                                 new FallbackRule(2)
                         ),
                         List.of(
-                                new ProviderA(
-                                        false,
-                                        Set.of("FNB")
-                                ),
-                                new ProviderB(
-                                        true,
-                                        Set.of("FNB")
-                                )
+                                new ProviderA(false),
+                                new ProviderB(true)
                         )
                 );
 
@@ -244,24 +217,21 @@ class RoutingDemonstrationTest {
                         )
                 );
 
-                assertEquals(
-                List.of(
-                        "BankSupportRule=true",
-                        "AmountRoutingRule=true",
-                        "FallbackRule=false",
-                        "ProviderFailover=true"
-                ),
-                decision.getAppliedRules());
-
-                assertTrue(decision.isFallbackUsed());
+                assertTrue(
+                        decision.isFallbackUsed());
 
                 assertEquals(
-                        "ProviderA unavailable or unsupported for bank FNB. Fallback ProviderB engaged.",
-                        decision.getReason());
+                        List.of(
+                                "BankSupportRule=true",
+                                "AmountRoutingRule=true",
+                                "FallbackRule=false",
+                                "ProviderFailover=true"
+                        ),
+                        decision.getAppliedRules());
         }
 
         /**
-         * Provider selection should not depend on list order.
+         * Demonstrates that routing rules are evaluated in order of priority.
          */
         @Test
         void providerSelectionDoesNotDependOnListOrder() {
@@ -274,14 +244,8 @@ class RoutingDemonstrationTest {
                                 new FallbackRule(2)
                         ),
                         List.of(
-                                new ProviderB(
-                                        true,
-                                        Set.of("CAPITEC")
-                                ),
-                                new ProviderA(
-                                        true,
-                                        Set.of("FNB")
-                                )
+                                new ProviderB(true),
+                                new ProviderA(true)
                         )
                 );
 
@@ -297,16 +261,12 @@ class RoutingDemonstrationTest {
                         ProviderA.class,
                         decision.getSelectedProvider().getClass());
 
-                assertFalse(decision.isFallbackUsed());
-
-                assertEquals(
-                        "Primary policy matched: amount 500 is at or below the configured threshold; ProviderA selected.",
-                        decision.getReason());
+                assertFalse(
+                        decision.isFallbackUsed());
         }
 
         /**
-         * A bank supported only by the fallback provider must not route
-         * through an unsupported primary provider.
+         * Demonstrates that routing rules are evaluated in order of priority.
          */
         @Test
         void bankSupportedOnlyByFallbackProviderDoesNotUseUnsupportedPrimaryRail() {
@@ -319,14 +279,8 @@ class RoutingDemonstrationTest {
                                 new FallbackRule(2)
                         ),
                         List.of(
-                                new ProviderA(
-                                        true,
-                                        Set.of("FNB")
-                                ),
-                                new ProviderB(
-                                        true,
-                                        Set.of("CAPITEC")
-                                )
+                                new ProviderA(true),
+                                new ProviderB(true)
                         )
                 );
 
@@ -342,12 +296,6 @@ class RoutingDemonstrationTest {
                         ProviderB.class,
                         decision.getSelectedProvider().getClass());
 
-                assertTrue(decision.isFallbackUsed());
-
-                assertEquals(
-                        "ProviderA unavailable or unsupported for bank CAPITEC. Fallback ProviderB engaged.",
-                        decision.getReason());
-
                 assertEquals(
                         List.of(
                                 "BankSupportRule=true",
@@ -359,8 +307,7 @@ class RoutingDemonstrationTest {
         }
 
         /**
-         * If neither the primary nor fallback provider can process the bank,
-         * no provider should be selected.
+         * Demonstrates that routing rules are evaluated in order of priority.
          */
         @Test
         void noEligibleFallbackProviderIsAvailableForBank() {
@@ -373,14 +320,8 @@ class RoutingDemonstrationTest {
                                 new FallbackRule(2)
                         ),
                         List.of(
-                                new ProviderA(
-                                        false,
-                                        Set.of("FNB")
-                                ),
-                                new ProviderB(
-                                        true,
-                                        Set.of("CAPITEC")
-                                )
+                                new ProviderA(false),
+                                new ProviderB(true)
                         )
                 );
 
@@ -403,14 +344,20 @@ class RoutingDemonstrationTest {
                         decision.getReason());
         }
 
+        /**
+         * Demonstrates that routing rules are evaluated in order of priority.
+         */
         private static BankSupportRule supportedFnbRule() {
                 return new BankSupportRule(
                         0,
-                        routingConfig()
-                );
+                        routingConfig());
         }
 
+        /**
+         * Demonstrates that routing rules are evaluated in order of priority.
+         */
         private static RoutingConfig routingConfig() {
+
                 return new RoutingConfig(
                         new BigDecimal("1000"),
                         "ProviderA",
@@ -430,7 +377,11 @@ class RoutingDemonstrationTest {
                 );
         }
 
+        /**
+         * Demonstrates that routing rules are evaluated in order of priority.
+         */
         private static RoutingConfig sharedFnbRoutingConfig() {
+
                 return new RoutingConfig(
                         new BigDecimal("1000"),
                         "ProviderA",

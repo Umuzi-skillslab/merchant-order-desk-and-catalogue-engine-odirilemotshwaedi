@@ -118,8 +118,8 @@ PayNest/
 - ProviderConfig defines which banks each provider supports and normalizes configured bank names to uppercase.
 - BankSupportRule evaluates provider eligibility using ProviderConfig rather than provider-specific logic.
 - Provider selection is performed by provider ID and does not depend on list position.
-- A matching amount rule attempts the configured primary provider first, provided it is registered, available, and supports the transaction bank.
-- A configured fallback provider is selected only when it is registered, available, and supports the transaction bank.
+- A matching amount rule attempts the configured primary provider first, provided it is registered and available. Bank eligibility is evaluated using the corresponding ProviderConfig entry.
+- A configured fallback provider is selected only when it is registered and available. Bank eligibility is evaluated using the corresponding ProviderConfig entry.
 - Risk evaluation uses RiskConfig thresholds and TransactionHistoryProvider.
 - Adding a provider requires a provider implementation, a ProviderConfig entry, and a routing policy assignment. Transaction and risk models remain independent of provider identity.
 
@@ -161,11 +161,15 @@ The configured fallback provider is selected only if it is:
 - available
 - configured for the transaction bank
 
-Provider B is not a universal fallback. Any provider selected as a fallback must satisfy the same eligibility requirements as the primary provider.
+The configured fallback provider is not a universal fallback. Any provider selected as a fallback must be registered, available, and eligible for the transaction bank according to its ProviderConfig entry.
 
 If fallback routing is attempted but no eligible fallback provider is available, the decision selects NONE and records fallbackUsed=true. This indicates that fallback routing was reached even though no provider could ultimately be selected.
 
-FallbackRule=false during Provider A failover is intentional. The rule represents only the amount-threshold fallback predicate. Availability-based failover is recorded separately through ProviderFailover=true, providerChecks, fallbackAction, and fallbackUsed.
+ProviderFailover=true indicates that routing selected or attempted to select a provider other than the configured primary provider due to availability or eligibility constraints.
+
+### Current routing model
+
+The routing policy currently supports a configured primary provider and a configured fallback provider. Provider eligibility is configuration-driven through ProviderConfig entries. Expanding routing beyond the primary/fallback model would require extending the routing policy implementation.
 
 #### Reproducible routing examples
 
@@ -270,7 +274,7 @@ The automated test suite covers:
 - Payment-method behaviour
 - Provider availability and processing
 - Provider configuration validation
-- Provider eligibility checks
+- Provider configuration eligibility checks
 - Bank-support rules
 - Amount-routing rules
 - Routing priority ordering

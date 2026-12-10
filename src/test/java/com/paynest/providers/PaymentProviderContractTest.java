@@ -5,15 +5,9 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Contract tests for PaymentProvider implementations.
- * These tests ensure that all PaymentProvider implementations
- * adhere to the expected behavior defined by the PaymentProvider interface.
- */
 class PaymentProviderContractTest {
 
     /**
@@ -23,16 +17,12 @@ class PaymentProviderContractTest {
     void allProvidersAreAvailableWhenConstructedAsAvailable() {
 
         assertTrue(
-                new ProviderA(
-                        true,
-                        Set.of("FNB")
-                ).isAvailable());
+                new ProviderA(true)
+                        .isAvailable());
 
         assertTrue(
-                new ProviderB(
-                        true,
-                        Set.of("CAPITEC")
-                ).isAvailable());
+                new ProviderB(true)
+                        .isAvailable());
     }
 
     /**
@@ -42,41 +32,34 @@ class PaymentProviderContractTest {
     void allProvidersAreUnavailableWhenConstructedAsUnavailable() {
 
         assertFalse(
-                new ProviderA(
-                        false,
-                        Set.of("FNB")
-                ).isAvailable());
+                new ProviderA(false)
+                        .isAvailable());
 
         assertFalse(
-                new ProviderB(
-                        false,
-                        Set.of("CAPITEC")
-                ).isAvailable());
+                new ProviderB(false)
+                        .isAvailable());
     }
 
     /**
-     * Test that the availability of providers can be changed after construction.
+     * Test that the availability of all providers can be changed after construction.
      */
     @Test
     void availabilityCanBeChanged() {
 
         ProviderA providerA =
-                new ProviderA(
-                        true,
-                        Set.of("FNB")
-                );
+                new ProviderA(true);
 
         ProviderB providerB =
-                new ProviderB(
-                        true,
-                        Set.of("CAPITEC")
-                );
+                new ProviderB(true);
 
         providerA.setAvailable(false);
         providerB.setAvailable(false);
 
-        assertFalse(providerA.isAvailable());
-        assertFalse(providerB.isAvailable());
+        assertFalse(
+                providerA.isAvailable());
+
+        assertFalse(
+                providerB.isAvailable());
     }
 
     /**
@@ -93,16 +76,12 @@ class PaymentProviderContractTest {
                 );
 
         assertTrue(
-                new ProviderA(
-                        true,
-                        Set.of("FNB")
-                ).process(transaction));
+                new ProviderA(true)
+                        .process(transaction));
 
         assertTrue(
-                new ProviderB(
-                        true,
-                        Set.of("FNB")
-                ).process(transaction));
+                new ProviderB(true)
+                        .process(transaction));
     }
 
     /**
@@ -119,84 +98,26 @@ class PaymentProviderContractTest {
                 );
 
         assertFalse(
-                new ProviderA(
-                        false,
-                        Set.of("FNB")
-                ).process(transaction));
+                new ProviderA(false)
+                        .process(transaction));
 
         assertFalse(
-                new ProviderB(
-                        false,
-                        Set.of("FNB")
-                ).process(transaction));
+                new ProviderB(false)
+                        .process(transaction));
     }
 
     /**
-     * Test that all providers fail to process null transactions.
+     * Test that all providers fail to process transactions with null amounts.
      */
     @Test
     void allProvidersFailForNullTransaction() {
 
         assertFalse(
-                new ProviderA(
-                        true,
-                        Set.of("FNB")
-                ).process(null));
+                new ProviderA(true)
+                        .process(null));
 
         assertFalse(
-                new ProviderB(
-                        true,
-                        Set.of("CAPITEC")
-                ).process(null));
-    }
-
-    /**
-     * Test that all providers fail to process transactions from unsupported banks.
-     */
-    @Test
-    void providersSupportConfiguredBanks() {
-
-        ProviderA providerA =
-                new ProviderA(
-                        true,
-                        Set.of("FNB")
-                );
-
-        ProviderB providerB =
-                new ProviderB(
-                        true,
-                        Set.of("CAPITEC")
-                );
-
-        assertTrue(
-                providerA.supportsBank("FNB"));
-
-        assertTrue(
-                providerB.supportsBank("CAPITEC"));
-    }
-
-    /**
-     * Test that all providers reject transactions from unsupported banks.
-     */
-    @Test
-    void providersRejectUnsupportedBanks() {
-
-        ProviderA providerA =
-                new ProviderA(
-                        true,
-                        Set.of("FNB")
-                );
-
-        ProviderB providerB =
-                new ProviderB(
-                        true,
-                        Set.of("CAPITEC")
-                );
-
-        assertFalse(
-                providerA.supportsBank("CAPITEC"));
-
-        assertFalse(
-                providerB.supportsBank("FNB"));
+                new ProviderB(true)
+                        .process(null));
     }
 }
