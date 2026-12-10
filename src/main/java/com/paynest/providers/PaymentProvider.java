@@ -28,4 +28,10 @@ public interface PaymentProvider {
     default String providerId() {
         return getClass().getSimpleName();
     }
+
+    /**
+     * @param bank the bank to check
+     * @return true if this provider supports the given bank
+     */
+    boolean supportsBank(String bank);
 }

@@ -1,11 +1,13 @@
 package com.paynest.rules;
 
 import com.paynest.config.RoutingConfig;
+import com.paynest.config.ProviderConfig;
 import com.paynest.domain.Transaction;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -79,8 +81,20 @@ class AmountRoutingRuleTest {
 
         return new RoutingConfig(
                 new BigDecimal("1000"),
-                Set.of("FNB"),
-                Set.of("Capitec")
-        );
-    }
+                "ProviderA",
+                    "ProviderB",
+                    Map.of(
+                            "ProviderA",
+                            new ProviderConfig(
+                                    "ProviderA",
+                                    Set.of("FNB")
+                            ),
+                            "ProviderB",
+                            new ProviderConfig(
+                                    "ProviderB",
+                                    Set.of("CAPITEC")
+                            )
+                    )
+            );
+        }
 }

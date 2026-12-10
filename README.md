@@ -112,42 +112,108 @@ PayNest/
 - Payment implementations share the `PaymentMethod` interface.
 - Checkout depends on `PaymentMethod`, not concrete payment classes.
 - To add a new payment rail, create a class that implements PaymentMethod and wire that implementation into PayNestApplication.
-- Routing rules are sorted by priority.
-- - RouteDecision records every evaluated rule and whether it matched, allowing routing outcomes to be reconstructed during reviews and testing.
-- A supported bank is required before provider routing proceeds.
-- A matching amount rule attempts Provider A first.
-- Provider B is the fallback after Provider A is unavailable.
+- Routing rules are sorted in ascending priority order.
+- `RouteDecision` records rule results, provider availability and bank-support checks, and the actual fallback action.
+- A bank must be present in at least one configured provider bank set before routing proceeds.
+- A matching amount rule tries the configured primary provider first, provided it is registered, available, and supports the transaction bank.
+- The configured fallback provider is selected only when it is registered, available, and supports the transaction bank.
 - Risk evaluation uses `RiskConfig` thresholds and `TransactionHistoryProvider`.
-- New providers can be introduced by implementing the PaymentProvider contract and updating routing configuration. Existing transaction, risk, audit, and decision models remain unchanged.
+- Adding a provider requires a provider implementation, configuration, and a routing policy that assigns its role. Transaction and risk models remain independent of provider identity.
 
 ### Smart routing policy
 
-Rules are evaluated in ascending `priority()` order; lower numbers run first. The
-routing policy is:
+Rules run in ascending `priority()` order (lower numbers first):
 
-1. `BankSupportRule` determines whether the transaction bank is supported.
-2. `AmountRoutingRule` determines whether the amount is at or below the configured
-   routing threshold.
-3. `FallbackRule` applies only when the bank is supported and no primary amount
-   rule matched.
+1. Priority `0`: `BankSupportRule` accepts a bank if either configured provider bank set contains it.
+2. Priority `1`: `AmountRoutingRule` matches when the amount is at or below the configured threshold.
+3. Priority `2`: `FallbackRule` matches only for a supported bank when the amount rule did not match.
 
-Provider selection is provider-ID based, not list-position based. A primary
-amount match selects Provider A. If Provider A is unavailable, Provider B is
-used as the fallback. If no amount rule matches, Provider B is the fallback for
-a supported bank. Unsupported banks always return `NONE` and never set
-`fallbackUsed=true`.
+Provider selection is by configured provider ID, never list position. Provider
+B is not a universal fallback: it can only be selected if registered, available,
+and configured for the transaction bank. This applies both when the amount
+rule misses and when Provider A is unavailable or does not support the bank.
+If no eligible provider is found, the decision selects `NONE` and sets
+`fallbackUsed=false`.
 
-Example trace:
+`FallbackRule=false` during Provider A failover is intentional: that rule
+represents the amount-threshold fallback predicate. The separate
+`fallbackAction=ProviderB` and `providerChecks` record the actual failover.
+
+#### Reproducible routing examples
+
+Every example uses rules at priorities `0`, `1`, and `2`: `BankSupportRule`,
+`AmountRoutingRule`, and `FallbackRule`. Timestamps are included for
+reproducibility; routing does not use them.
+
+The test fixtures use these configurations:
+
+| Config | Threshold | Provider A banks | Provider B banks | Primary ID | Fallback ID |
+|---|---:|---|---|---|---|
+| Standard | `1000` | `FNB` | `CAPITEC` | `ProviderA` | `ProviderB` |
+| Shared-FNB | `1000` | `FNB` | `FNB` | `ProviderA` | `ProviderB` |
+
+**Low amount, primary provider available**
+
+- Config: Standard
+- Transaction: amount `500`, bank `FNB`, timestamp `2026-12-08T12:00:00Z`
+- Availability: Provider A registered and available; Provider B not registered
 
 ```text
-[RouteDecision] provider=ProviderA rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false] fallback=false reason=Primary policy matched: amount 500 is at or below the configured threshold; ProviderA selected.
+[RouteDecision] provider=ProviderA rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false] providerChecks=[ProviderA.available=true, ProviderA.supportsBank=true] fallbackAction=not-used fallback=false reason=Primary policy matched: amount 500 is at or below the configured threshold; ProviderA selected.
 ```
 
-If Provider A is unavailable for that supported FNB transaction:
+**Unsupported bank**
+
+- Config: Standard
+- Transaction: amount `500`, bank `UNSUPPORTED_BANK`, timestamp `2026-12-08T12:00:00Z`
+- Availability: Provider A and Provider B registered and available; neither supports this bank
 
 ```text
-[RouteDecision] provider=ProviderB rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false] fallback=true reason=ProviderA unavailable for the supported bank. Fallback ProviderB engaged.
+[RouteDecision] provider=NONE rules=[BankSupportRule=false, AmountRoutingRule=true, FallbackRule=false] providerChecks=[] fallbackAction=not-used fallback=false reason=Bank 'UNSUPPORTED_BANK' is not supported by any provider.
 ```
+
+**Amount-rule fallback**
+
+- Config: Shared-FNB
+- Transaction: amount `10000`, bank `FNB`, timestamp `2026-12-08T12:00:00Z`
+- Availability: Provider A and Provider B registered and available
+
+```text
+[RouteDecision] provider=ProviderB rules=[BankSupportRule=true, AmountRoutingRule=false, FallbackRule=true] providerChecks=[ProviderB.available=true, ProviderB.supportsBank=true] fallbackAction=ProviderB fallback=true reason=No primary amount rule matched and ProviderA is not selected. Fallback ProviderB engaged.
+```
+
+**Provider A unavailable**
+
+- Config: Shared-FNB
+- Transaction: amount `500`, bank `FNB`, timestamp `2026-12-08T12:00:00Z`
+- Availability: Provider A registered but unavailable; Provider B registered and available
+
+```text
+[RouteDecision] provider=ProviderB rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false] providerChecks=[ProviderA.available=false, ProviderA.supportsBank=true, ProviderB.available=true, ProviderB.supportsBank=true] fallbackAction=ProviderB fallback=true reason=ProviderA unavailable or unsupported for bank FNB. Fallback ProviderB engaged.
+```
+
+**Bank supported only by Provider B**
+
+- Config: Standard
+- Transaction: amount `500`, bank `CAPITEC`, timestamp `2026-12-08T12:00:00Z`
+- Availability: Both providers registered and available; only Provider B supports `CAPITEC`
+
+```text
+[RouteDecision] provider=ProviderB rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false] providerChecks=[ProviderA.available=true, ProviderA.supportsBank=false, ProviderB.available=true, ProviderB.supportsBank=true] fallbackAction=ProviderB fallback=true reason=ProviderA unavailable or unsupported for bank CAPITEC. Fallback ProviderB engaged.
+```
+
+**Fallback provider does not support the bank**
+
+- Config: Standard
+- Transaction: amount `500`, bank `FNB`, timestamp `2026-12-08T12:00:00Z`
+- Availability: Provider A unavailable; Provider B available, but configured only for `CAPITEC`
+
+```text
+[RouteDecision] provider=NONE rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false] providerChecks=[ProviderA.available=false, ProviderA.supportsBank=true, ProviderB.available=true, ProviderB.supportsBank=false] fallbackAction=not-selected fallback=false reason=No primary provider qualified and no eligible fallback provider was available.
+```
+
+Each trace includes the inputs, provider configuration, availability state,
+ordered rule results, eligibility checks, and selected fallback action.
 
 ### Risk policy
 
@@ -159,54 +225,6 @@ If Provider A is unavailable for that supported FNB transaction:
   configured threshold inside the history window.
 - Risk evaluation uses configurable transaction-amount thresholds and a configurable transaction-history window.
 - Recent transaction frequency is evaluated within the configured history window supplied by RiskConfig.
-
-## Routing behaviour
-
-When routing is invoked, `DefaultRoutingEngine` evaluates the configured rules and returns a `RouteDecision`. The decision logger can print output such as:
-
-```text
-[RouteDecision] provider=ProviderA rules=[BankSupportRule=true, AmountRoutingRule=true, FallbackRule=false] fallback=false reason=Primary policy matched: amount 500 is at or below the configured threshold; ProviderA selected.
-
-[RouteDecision] provider=ProviderB rules=[BankSupportRule=true, AmountRoutingRule=false, FallbackRule=true] fallback=true reason=No primary amount rule matched and ProviderA is not selected. Fallback ProviderB engaged.
-
-[RouteDecision] provider=NONE rules=[BankSupportRule=false, AmountRoutingRule=true, FallbackRule=false] fallback=false reason=Bank 'UNSUPPORTED_BANK' is not supported by any provider.
-```
-
-### Example decisions
-
-```text
-Unsupported bank transaction
-Amount: R500.00
-Bank: UNSUPPORTED_BANK
-Applied rules:
-- BankSupportRule=false
-- AmountRoutingRule=true
-- FallbackRule=false
-Provider selected: NONE
-Fallback used: false
-Reason: Bank 'UNSUPPORTED_BANK' is not supported by any provider.
-
-Supported low-amount transaction
-Amount: R500.00
-Bank: FNB
-Applied rules:
-- BankSupportRule=true
-- AmountRoutingRule=true
-- FallbackRule=false
-Provider selected: ProviderA
-Fallback used: false
-
-Supported transaction using fallback
-Amount: R10 000.00
-Bank: FNB
-Applied rules:
-- BankSupportRule=true
-- AmountRoutingRule=false
-- FallbackRule=true
-Provider selected: ProviderB
-Fallback used: true
-Reason: No primary amount rule matched and ProviderA is not selected. Fallback ProviderB engaged.
-```
 
 ## Testing
 

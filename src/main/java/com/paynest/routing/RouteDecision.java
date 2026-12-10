@@ -14,6 +14,8 @@ public class RouteDecision {
     private final PaymentProvider selectedProvider;
     private final String reason;
     private final List<String> appliedRules;
+    private final List<String> providerChecks;
+    private final String fallbackAction;
     private final boolean fallbackUsed;
 
     public RouteDecision(
@@ -21,11 +23,35 @@ public class RouteDecision {
             String reason,
             List<String> appliedRules,
             boolean fallbackUsed) {
+
+        this(
+                selectedProvider,
+                reason,
+                appliedRules,
+                List.of(),
+                fallbackUsed
+                        ? "used (provider unspecified)"
+                        : "not-used",
+                fallbackUsed);
+    }
+
+    public RouteDecision(
+            PaymentProvider selectedProvider,
+            String reason,
+            List<String> appliedRules,
+            List<String> providerChecks,
+            String fallbackAction,
+            boolean fallbackUsed) {
+
         this.selectedProvider = selectedProvider;
         this.reason = reason;
         this.appliedRules = appliedRules != null
                 ? new ArrayList<>(appliedRules)
                 : new ArrayList<>();
+        this.providerChecks = providerChecks != null
+                ? new ArrayList<>(providerChecks)
+                : new ArrayList<>();
+        this.fallbackAction = fallbackAction;
         this.fallbackUsed = fallbackUsed;
     }
 
@@ -39,6 +65,14 @@ public class RouteDecision {
 
     public List<String> getAppliedRules() {
         return Collections.unmodifiableList(appliedRules);
+    }
+
+    public List<String> getProviderChecks() {
+        return Collections.unmodifiableList(providerChecks);
+    }
+
+    public String getFallbackAction() {
+        return fallbackAction;
     }
 
     public boolean isFallbackUsed() {

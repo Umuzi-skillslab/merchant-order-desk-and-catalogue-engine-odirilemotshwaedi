@@ -24,9 +24,20 @@ public class BankSupportRule extends AbstractRoutingRule {
         }
 
         String bank = transaction.getBank().toUpperCase();
-        
-        return routingConfig.getProviderABanks().contains(bank) 
-            || routingConfig.getProviderBBanks().contains(bank);
+
+        return routingConfig
+            .getProviders()
+            .values()
+            .stream()
+            .anyMatch(provider ->
+                    provider.supportedBanks()
+                            .contains(bank));
+    }
+
+
+    @Override 
+    public RuleType ruleType() {
+        return RuleType.BANK_SUPPORT;
     }
 }
 

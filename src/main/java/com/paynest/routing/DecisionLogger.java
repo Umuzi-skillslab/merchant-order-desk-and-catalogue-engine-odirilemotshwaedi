@@ -18,9 +18,12 @@ public class DecisionLogger {
                         : "NONE";
 
         System.out.printf(
-                "[RouteDecision] provider=%s rules=%s fallback=%s reason=%s%n",
+                "[RouteDecision] provider=%s rules=%s providerChecks=%s "
+                        + "fallbackAction=%s fallback=%s reason=%s%n",
                 providerName,
                 decision.getAppliedRules(),
+                decision.getProviderChecks(),
+                decision.getFallbackAction(),
                 decision.isFallbackUsed(),
                 decision.getReason()
         );

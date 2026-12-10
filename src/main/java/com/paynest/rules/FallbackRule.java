@@ -14,8 +14,14 @@ public class FallbackRule extends AbstractRoutingRule {
 
     @Override
     public boolean matches(Transaction transaction) {
+        //return true;
         return transaction != null
                 && transaction.getBank() != null
                 && transaction.getAmount() != null;
+    }
+
+    @Override 
+    public RuleType ruleType() {
+        return RuleType.FALLBACK;
     }
 }

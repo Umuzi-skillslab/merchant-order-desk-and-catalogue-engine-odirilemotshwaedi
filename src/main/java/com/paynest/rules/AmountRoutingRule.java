@@ -17,7 +17,12 @@ public class AmountRoutingRule extends AbstractRoutingRule {
 
     @Override
     public boolean matches(Transaction transaction) {
-        
+
         return transaction != null && transaction.getAmount().compareTo(routingConfig.getAmountThreshold()) <= 0;
+    }
+
+    @Override
+    public RuleType ruleType() {
+        return RuleType.PRIMARY_ROUTE;
     }
 }

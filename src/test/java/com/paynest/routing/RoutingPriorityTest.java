@@ -1,70 +1,165 @@
 package com.paynest.routing;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.paynest.config.RoutingConfig;
+import com.paynest.config.ProviderConfig;
+import com.paynest.domain.Transaction;
+import com.paynest.rules.RuleType;
+import com.paynest.rules.RoutingRule;
+import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-
-import org.junit.jupiter.api.Test;
-
-import com.paynest.domain.Transaction;
-import com.paynest.rules.RoutingRule;
+import java.util.Map;
+import java.util.Set;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Unit tests for the DefaultRoutingEngine class.
- * These tests cover various routing scenarios to ensure that the routing engine
- * behaves as expected based on transaction attributes and routing rules.
+ * Verifies that routing rules execute in ascending priority order.
  */
+class RoutingPriorityTest {
 
-public class RoutingPriorityTest {
-    /**
-     * Verifies that routing rules are evaluated in ascending
-     * priority order. Lower priority values must execute first.
-     */
-    @Test
-    void lowerPriorityRuleEvaluatesFirst() {
+        /**
+         * Lower priority values must execute before higher priority values.
+         */
+        @Test
+        void lowerPriorityRuleEvaluatesFirst() {
 
-        List<String> executionOrder = new ArrayList<>();
+                List<String> executionOrder =
+                        new ArrayList<>();
 
-        // Create a routing rule with a higher priority value
-        RoutingRule priorityTwoRule = new RoutingRule() {
+                RoutingRule priorityTwoRule =
+                        new RoutingRule() {
 
-            @Override
-            public boolean matches(Transaction transaction) {
-                executionOrder.add("priority2");
-                return false;
-            }
+                        @Override
+                        public boolean matches(
+                                Transaction transaction) {
 
-            @Override
-            public int priority() {
-                return 2;
-            }
-        };
+                                executionOrder.add("priority2");
+                                return false;
+                        }
 
-        // Create a routing rule with a lower priority value
-        RoutingRule priorityOneRule = new RoutingRule() {
+                        @Override
+                        public int priority() {
+                                return 2;
+                        }
 
-            @Override
-            public boolean matches(Transaction transaction) {
-                executionOrder.add("priority1");
-                return false;
-            }
+                        @Override
+                        public RuleType ruleType() {
+                                return RuleType.PRIMARY_ROUTE;
+                        }
+                        };
 
-            @Override
-            public int priority() {
-                return 1;
-            }
-        };
+                RoutingRule priorityOneRule =
+                        new RoutingRule() {
 
-        // Create a routing engine with the rules in reverse order
-        RoutingEngine engine = new DefaultRoutingEngine(
-                List.of(priorityTwoRule, priorityOneRule),
-                List.of()
-        );
+                        @Override
+                        public boolean matches(
+                                Transaction transaction) {
 
-        // Execute a routing decision to trigger rule evaluation
+                                executionOrder.add("priority1");
+                                return false;
+                        }
+
+                        @Override
+                        public int priority() {
+                                return 1;
+                        }
+
+                        @Override
+                        public RuleType ruleType() {
+                                return RuleType.PRIMARY_ROUTE;
+                        }
+                        };
+
+                RoutingEngine engine =
+                        new DefaultRoutingEngine(
+                                routingConfig(),
+                                List.of(
+                                        priorityTwoRule,
+                                        priorityOneRule
+                                ),
+                                List.of()
+                        );
+
+                engine.route(
+                        new Transaction(
+                                new BigDecimal("500"),
+                                "FNB",
+                                Instant.now()
+                        )
+                );
+
+                assertEquals(
+                        List.of(
+                                "priority1",
+                                "priority2"
+                        ),
+                        executionOrder
+                );
+        }
+
+        @Test
+        void equalPriorityRulesMaintainInsertionOrder() {
+
+        List<String> executionOrder =
+                new ArrayList<>();
+
+        RoutingRule firstRule =
+                new RoutingRule() {
+
+                        @Override
+                        public boolean matches(
+                                Transaction transaction) {
+
+                        executionOrder.add("first");
+                        return false;
+                        }
+
+                        @Override
+                        public int priority() {
+                        return 1;
+                        }
+
+                        @Override
+                        public RuleType ruleType() {
+                        return RuleType.PRIMARY_ROUTE;
+                        }
+                };
+
+        RoutingRule secondRule =
+                new RoutingRule() {
+
+                        @Override
+                        public boolean matches(
+                                Transaction transaction) {
+
+                        executionOrder.add("second");
+                        return false;
+                        }
+
+                        @Override
+                        public int priority() {
+                        return 1;
+                        }
+
+                        @Override
+                        public RuleType ruleType() {
+                        return RuleType.PRIMARY_ROUTE;
+                        }
+                };
+
+        RoutingEngine engine =
+                new DefaultRoutingEngine(
+                        routingConfig(),
+                        List.of(
+                                firstRule,
+                                secondRule
+                        ),
+                        List.of()
+                );
+
         engine.route(
                 new Transaction(
                         new BigDecimal("500"),
@@ -73,10 +168,32 @@ public class RoutingPriorityTest {
                 )
         );
 
-        // Verify that the rules were evaluated in ascending priority order
         assertEquals(
-                List.of("priority1", "priority2"),
-                executionOrder
-        );
-    }
+                List.of(
+                        "first",
+                        "second"
+                ),
+                executionOrder);
+        }
+
+        private static RoutingConfig routingConfig() {
+
+                return new RoutingConfig(
+                        new BigDecimal("1000"),
+                        "ProviderA",
+                        "ProviderB",
+                        Map.of(
+                                "ProviderA",
+                                new ProviderConfig(
+                                        "ProviderA",
+                                        Set.of("FNB")
+                                ),
+                                "ProviderB",
+                                new ProviderConfig(
+                                        "ProviderB",
+                                        Set.of("CAPITEC")
+                                )
+                        )
+                );
+        }
 }

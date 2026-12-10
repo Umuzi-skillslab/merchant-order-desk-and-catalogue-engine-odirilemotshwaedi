@@ -19,4 +19,9 @@ public interface RoutingRule {
      * @return priority value for ordering rules
      */
     int priority();
+
+    /**
+     * @return the type of this rule
+     */
+    RuleType ruleType();
 }

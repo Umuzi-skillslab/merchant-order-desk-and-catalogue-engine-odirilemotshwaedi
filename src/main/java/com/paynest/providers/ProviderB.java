@@ -1,6 +1,7 @@
 package com.paynest.providers;
 
 import com.paynest.domain.Transaction;
+import java.util.Set;
 
 /**
  * Simulated Provider B implementation.
@@ -10,8 +11,13 @@ import com.paynest.domain.Transaction;
 
 public class ProviderB extends BasePaymentProvider {
 
-    public ProviderB(boolean available){
+    private final Set<String> supportedBanks;  
+
+    public ProviderB(
+            boolean available,
+            Set<String> supportedBanks){
         super(available);
+        this.supportedBanks = supportedBanks;
     }
 
     @Override
@@ -25,5 +31,19 @@ public class ProviderB extends BasePaymentProvider {
 
         // Provider B integration is represented here by the provider availability check.
         return true;
+    }
+
+    /**
+     * @param bank the bank to check
+     * @return true if this provider supports the given bank
+     */
+    @Override
+    public boolean supportsBank(String bank) {
+
+        if(bank == null || bank.isEmpty()){
+            return false;
+        }
+
+        return supportedBanks.contains(bank.toUpperCase());
     }
 }

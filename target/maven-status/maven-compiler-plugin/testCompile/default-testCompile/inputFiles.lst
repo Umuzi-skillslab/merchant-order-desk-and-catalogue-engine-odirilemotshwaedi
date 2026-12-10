@@ -1,12 +1,13 @@
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\payment\FailedPaymentMethod.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\risk\BasicRiskEvaluatorTest.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\rules\BankSupportRuleTest.java
-C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\service\ReceiptTest.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\providers\PaymentProviderContractTest.java
-C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\routing\RoutingPriorityTest.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\rules\FallbackRuleTest.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\payment\TestPaymentMethod.java
-C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\routing\RoutingDemonstrationTest.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\rules\AmountRoutingRuleTest.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\service\PaymentMethodTest.java
+C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\service\ReceiptTest.java
+C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\routing\RoutingPriorityTest.java
+C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\routing\RoutingDemonstrationTest.java
+C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\config\ProviderConfigTest.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\test\java\com\paynest\service\OrderValidationAndReceiptTest.java
