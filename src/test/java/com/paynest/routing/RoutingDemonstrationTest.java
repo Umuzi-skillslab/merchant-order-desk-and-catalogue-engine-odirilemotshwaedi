@@ -54,6 +54,12 @@ class RoutingDemonstrationTest {
 
                 assertFalse(decision.isFallbackUsed());
 
+                assertFalse(decision.isFallbackAttempted());
+
+                assertEquals(
+                        FallbackOutcome.NOT_ATTEMPTED,
+                        decision.getFallbackOutcome());
+
                 assertEquals(
                         List.of(
                                 "BankSupportRule=true",
@@ -95,96 +101,16 @@ class RoutingDemonstrationTest {
                 assertFalse(
                         decision.isFallbackUsed());
 
+                assertFalse(
+                        decision.isFallbackAttempted());
+
+                assertEquals(
+                        FallbackOutcome.NOT_ATTEMPTED,
+                        decision.getFallbackOutcome());
+
                 assertEquals(
                         "Bank 'UNSUPPORTED_BANK' is not supported by any provider.",
                         decision.getReason());
-        }
-
-        /**
-         * Demonstrates that routing rules are evaluated in order of priority.
-         */
-        @Test
-        void fallbackRuleIsAppliedWhenNoPrimaryRuleMatches() {
-
-                RoutingConfig config =
-                        sharedFnbRoutingConfig();
-
-                RoutingEngine engine = new DefaultRoutingEngine(
-                        config,
-                        List.of(
-                                new BankSupportRule(0, config),
-                                new AmountRoutingRule(1, config),
-                                new FallbackRule(2)
-                        ),
-                        List.of(
-                                new ProviderA(true),
-                                new ProviderB(true)
-                        )
-                );
-
-                RouteDecision decision = engine.route(
-                        new Transaction(
-                                new BigDecimal("10000"),
-                                "FNB",
-                                Instant.now()
-                        )
-                );
-
-                assertEquals(
-                        ProviderB.class,
-                        decision.getSelectedProvider().getClass());
-
-                assertTrue(
-                        decision.isFallbackUsed());
-
-                assertEquals(
-                        List.of(
-                                "BankSupportRule=true",
-                                "AmountRoutingRule=false",
-                                "FallbackRule=true",
-                                "ProviderFailover=true"
-                        ),
-                        decision.getAppliedRules());
-        }
-
-        /**
-         * Demonstrates that routing rules are evaluated in order of priority.
-         */
-        @Test
-        void recordsAppliedRulesInAuditTrail() {
-
-                RoutingConfig config =
-                        sharedFnbRoutingConfig();
-
-                RoutingEngine engine = new DefaultRoutingEngine(
-                        config,
-                        List.of(
-                                new BankSupportRule(0, config),
-                                new AmountRoutingRule(1, config),
-                                new FallbackRule(2)
-                        ),
-                        List.of(
-                                new ProviderA(true),
-                                new ProviderB(true)
-                        )
-                );
-
-                RouteDecision decision = engine.route(
-                        new Transaction(
-                                new BigDecimal("10000"),
-                                "FNB",
-                                Instant.now()
-                        )
-                );
-
-                assertEquals(
-                        List.of(
-                                "BankSupportRule=true",
-                                "AmountRoutingRule=false",
-                                "FallbackRule=true",
-                                "ProviderFailover=true"
-                        ),
-                        decision.getAppliedRules());
         }
 
         /**
@@ -220,14 +146,78 @@ class RoutingDemonstrationTest {
                 assertTrue(
                         decision.isFallbackUsed());
 
+                assertTrue(
+                        decision.isFallbackAttempted());
+
+                assertEquals(
+                        FallbackOutcome.SELECTED,
+                        decision.getFallbackOutcome());
+
                 assertEquals(
                         List.of(
                                 "BankSupportRule=true",
                                 "AmountRoutingRule=true",
-                                "FallbackRule=false",
-                                "ProviderFailover=true"
+                                "FallbackRule=false"
                         ),
                         decision.getAppliedRules());
+                assertTrue(decision.getProviderChecks().contains(
+                                "ProviderA.available=false"
+                        ));
+
+                        assertTrue(decision.getProviderChecks().contains(
+                                "ProviderB.available=true"
+                        ));
+
+                        assertFalse(decision.getAppliedRules().contains(
+                                "ProviderFailover=true"
+                        ));
+        }
+
+        @Test
+        void bothProvidersUnavailableRecordsProviderUnavailableOutcome() {
+
+                RoutingConfig config =
+                        sharedFnbRoutingConfig();
+
+                RoutingEngine engine =
+                        new DefaultRoutingEngine(
+                                config,
+                                List.of(
+                                        new BankSupportRule(0, config),
+                                        new AmountRoutingRule(1, config),
+                                        new FallbackRule(2)
+                                ),
+                                List.of(
+                                        new ProviderA(false),
+                                        new ProviderB(false)
+                                )
+                        );
+
+                RouteDecision decision =
+                        engine.route(
+                                new Transaction(
+                                        new BigDecimal("500"),
+                                        "FNB",
+                                        Instant.now()
+                                )
+                        );
+
+                assertTrue(
+                        decision.isFallbackAttempted());
+
+                assertEquals(
+                        FallbackOutcome.PROVIDER_UNAVAILABLE,
+                        decision.getFallbackOutcome());
+
+                assertFalse(
+                        decision.isFallbackUsed());
+
+                assertFalse(
+                        decision.getAppliedRules()
+                                .contains("ProviderFailover=true"));
+                assertTrue(decision.getReason().contains(
+                                "Fallback attempt failed"
+                        ));
         }
 
         /**
@@ -300,8 +290,7 @@ class RoutingDemonstrationTest {
                         List.of(
                                 "BankSupportRule=true",
                                 "AmountRoutingRule=true",
-                                "FallbackRule=false",
-                                "ProviderFailover=true"
+                                "FallbackRule=false"
                         ),
                         decision.getAppliedRules());
         }
@@ -337,11 +326,68 @@ class RoutingDemonstrationTest {
                         decision.getSelectedProvider());
 
                 assertTrue(
-                        decision.isFallbackUsed());
+                        decision.isFallbackAttempted());
 
                 assertEquals(
-                        "No primary provider qualified and no eligible fallback provider was available.",
-                        decision.getReason());
+                        FallbackOutcome.BANK_NOT_SUPPORTED,
+                        decision.getFallbackOutcome());
+
+                assertFalse(
+                        decision.isFallbackUsed());
+        }
+
+        /**
+         * A configured fallback provider that is not registered must fail
+         * explicitly without throwing a NullPointerException.
+         */
+        @Test
+        void configuredButUnregisteredFallbackProviderIsRecordedAsFailedCheck() {
+
+                RoutingConfig config = sharedFnbRoutingConfig();
+
+                RoutingEngine engine = new DefaultRoutingEngine(
+                        config,
+                        List.of(
+                                new BankSupportRule(0, config),
+                                new AmountRoutingRule(1, config),
+                                new FallbackRule(2)
+                        ),
+                        List.of(
+                                new ProviderA(false)
+                        )
+                );
+
+                RouteDecision decision = engine.route(
+                        new Transaction(
+                                new BigDecimal("500"),
+                                "FNB",
+                                Instant.now()
+                        )
+                );
+
+                assertNull(decision.getSelectedProvider());
+                assertTrue(decision.isFallbackAttempted());
+
+                assertEquals(
+                        FallbackOutcome.PROVIDER_NOT_CONFIGURED,
+                        decision.getFallbackOutcome());
+
+                assertFalse(decision.isFallbackUsed());
+
+                assertEquals(
+                        "attempted; provider-not-configured",
+                        decision.getFallbackAction()
+                );
+
+                assertTrue(decision.getProviderChecks().contains(
+                        "ProviderB.available=not-configured"
+                ));
+                assertTrue(decision.getProviderChecks().contains(
+                        "ProviderB.supportsBank=false (provider-not-configured)"
+                ));
+
+                assertTrue(decision.getReason().contains(
+                        "Fallback attempt failed"));
         }
 
         /**

@@ -1,5 +1,6 @@
 package com.paynest.config;
 
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -23,7 +24,7 @@ public record ProviderConfig(
         }
 
         supportedBanks = supportedBanks.stream()
-                .map(String::toUpperCase)
+                .map(bank -> bank.trim().toUpperCase(Locale.ROOT))
                 .collect(Collectors.toUnmodifiableSet());
     }
 }

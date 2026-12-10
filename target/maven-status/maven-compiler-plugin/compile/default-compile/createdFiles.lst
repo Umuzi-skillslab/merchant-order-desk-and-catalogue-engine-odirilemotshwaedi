@@ -2,6 +2,7 @@ com\paynest\domain\Transaction.class
 com\paynest\payment\CardPayment.class
 com\paynest\service\CatalogueService.class
 com\paynest\service\OrderService.class
+com\paynest\routing\FallbackOutcome.class
 com\paynest\rules\RuleType.class
 com\paynest\providers\ProviderA.class
 com\paynest\config\RoutingConfig.class

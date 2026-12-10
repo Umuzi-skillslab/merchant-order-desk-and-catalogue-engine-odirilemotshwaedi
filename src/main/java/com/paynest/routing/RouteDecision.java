@@ -1,3 +1,4 @@
+
 package com.paynest.routing;
 
 import com.paynest.providers.PaymentProvider;
@@ -7,7 +8,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Result of a routing decision: which provider was chosen and why (Capstone 3 skeleton).
+ * Result of a routing decision: selected provider, rule evaluations,
+ * provider checks, and fallback execution details.
  */
 public class RouteDecision {
 
@@ -16,6 +18,8 @@ public class RouteDecision {
     private final List<String> appliedRules;
     private final List<String> providerChecks;
     private final String fallbackAction;
+    private final boolean fallbackAttempted;
+    private final FallbackOutcome fallbackOutcome;
     private final boolean fallbackUsed;
 
     public RouteDecision(
@@ -29,9 +33,11 @@ public class RouteDecision {
                 reason,
                 appliedRules,
                 List.of(),
+                fallbackUsed ? "selected" : "not-attempted",
+                fallbackUsed,
                 fallbackUsed
-                        ? "used (provider unspecified)"
-                        : "not-used",
+                        ? FallbackOutcome.SELECTED
+                        : FallbackOutcome.NOT_ATTEMPTED,
                 fallbackUsed);
     }
 
@@ -43,15 +49,45 @@ public class RouteDecision {
             String fallbackAction,
             boolean fallbackUsed) {
 
+        this(
+                selectedProvider,
+                reason,
+                appliedRules,
+                providerChecks,
+                fallbackAction,
+                fallbackUsed,
+                fallbackUsed
+                        ? FallbackOutcome.SELECTED
+                        : FallbackOutcome.NOT_ATTEMPTED,
+                fallbackUsed);
+    }
+
+    public RouteDecision(
+            PaymentProvider selectedProvider,
+            String reason,
+            List<String> appliedRules,
+            List<String> providerChecks,
+            String fallbackAction,
+            boolean fallbackAttempted,
+            FallbackOutcome fallbackOutcome,
+            boolean fallbackUsed) {
+
         this.selectedProvider = selectedProvider;
         this.reason = reason;
+
         this.appliedRules = appliedRules != null
                 ? new ArrayList<>(appliedRules)
                 : new ArrayList<>();
+
         this.providerChecks = providerChecks != null
                 ? new ArrayList<>(providerChecks)
                 : new ArrayList<>();
+
         this.fallbackAction = fallbackAction;
+        this.fallbackAttempted = fallbackAttempted;
+        this.fallbackOutcome = fallbackOutcome != null
+                ? fallbackOutcome
+                : FallbackOutcome.NOT_ATTEMPTED;
         this.fallbackUsed = fallbackUsed;
     }
 
@@ -73,6 +109,14 @@ public class RouteDecision {
 
     public String getFallbackAction() {
         return fallbackAction;
+    }
+
+    public boolean isFallbackAttempted() {
+        return fallbackAttempted;
+    }
+
+    public FallbackOutcome getFallbackOutcome() {
+        return fallbackOutcome;
     }
 
     public boolean isFallbackUsed() {

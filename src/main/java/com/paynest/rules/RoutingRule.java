@@ -24,4 +24,19 @@ public interface RoutingRule {
      * @return the type of this rule
      */
     RuleType ruleType();
+
+    /**
+     * Stable identifier for audit and tie-breaking.
+     */
+    default String ruleId() {
+        return getClass().getSimpleName();
+    }
+
+    /**
+     * Provider nominated by this rule.
+     * Rules that do not nominate providers return null.
+     */
+    default String candidateProviderId() {
+        return null;
+    }
 }

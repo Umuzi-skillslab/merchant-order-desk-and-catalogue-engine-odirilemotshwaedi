@@ -14,46 +14,122 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class BankSupportRuleTest {
 
-    /**
-     *  Test that transactions from supported banks match the rule.
-     */
     @Test
-    void matchesSupportedBank() {
+    void nullTransactionReturnsFalse() {
 
         BankSupportRule rule =
                 new BankSupportRule(
                         0,
                         routingConfig());
-
-        Transaction transaction =
-                new Transaction(
-                        new BigDecimal("500"),
-                        "FNB",
-                        Instant.now());
-
-        assertTrue(
-                rule.matches(transaction));
-    }
-
-    /**
-     * Test that transactions from unsupported banks do not match the rule.
-     */
-    @Test
-    void rejectsUnsupportedBank() {
-
-        BankSupportRule rule =
-                new BankSupportRule(
-                        0,
-                        routingConfig());
-
-        Transaction transaction =
-                new Transaction(
-                        new BigDecimal("500"),
-                        "DISCOVERY",
-                        Instant.now());
 
         assertFalse(
-                rule.matches(transaction));
+                rule.matches(null));
+    }
+
+    @Test
+    void nullBankReturnsFalse() {
+
+        BankSupportRule rule =
+                new BankSupportRule(
+                        0,
+                        routingConfig());
+
+        assertFalse(
+                rule.matches(
+                        transactionWithBank(null)));
+    }
+
+    @Test
+    void blankBankReturnsFalse() {
+
+        BankSupportRule rule =
+                new BankSupportRule(
+                        0,
+                        routingConfig());
+
+        assertFalse(
+                rule.matches(
+                        transactionWithBank("   ")));
+    }
+
+    @Test
+    void fnbReturnsTrueWhenProviderASupportsIt() {
+
+        BankSupportRule rule =
+                new BankSupportRule(
+                        0,
+                        routingConfig());
+
+        assertTrue(
+                rule.matches(
+                        transactionWithBank("FNB")));
+    }
+
+    @Test
+    void capitecReturnsTrueWhenProviderBSupportsIt() {
+
+        BankSupportRule rule =
+                new BankSupportRule(
+                        0,
+                        routingConfig());
+
+        assertTrue(
+                rule.matches(
+                        transactionWithBank("CAPITEC")));
+    }
+
+    @Test
+    void unsupportedBankReturnsFalse() {
+
+        BankSupportRule rule =
+                new BankSupportRule(
+                        0,
+                        routingConfig());
+
+        assertFalse(
+                rule.matches(
+                        transactionWithBank("DISCOVERY")));
+    }
+
+    @Test
+    void lowercaseBankIdentifierReturnsCorrectResult() {
+
+        BankSupportRule rule =
+                new BankSupportRule(
+                        0,
+                        routingConfig());
+
+        assertTrue(
+                rule.matches(
+                        transactionWithBank("fnb")));
+    }
+
+    @Test
+    void bankIdentifierWithSurroundingWhitespaceReturnsCorrectResult() {
+
+        BankSupportRule rule =
+                new BankSupportRule(
+                        0,
+                        routingConfig());
+
+        assertTrue(
+                rule.matches(
+                        transactionWithBank("  FNB  ")));
+    }
+
+    private static Transaction transactionWithBank(
+            String bank) {
+
+        return new Transaction(
+                new BigDecimal("500"),
+                "FNB",
+                Instant.now()) {
+
+            @Override
+            public String getBank() {
+                return bank;
+            }
+        };
     }
 
     private static RoutingConfig routingConfig() {

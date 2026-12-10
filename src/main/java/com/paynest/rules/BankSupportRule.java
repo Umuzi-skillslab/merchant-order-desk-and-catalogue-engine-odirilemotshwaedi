@@ -1,5 +1,8 @@
 package com.paynest.rules;
 
+import java.util.Locale;
+import java.util.Objects;
+
 import com.paynest.config.RoutingConfig;
 import com.paynest.domain.Transaction;
 
@@ -11,33 +14,53 @@ public class BankSupportRule extends AbstractRoutingRule {
 
     private final RoutingConfig routingConfig;
 
-    public BankSupportRule(int priority, RoutingConfig routingConfig) {
+    public BankSupportRule(
+            int priority, 
+            RoutingConfig routingConfig) {
         super(priority);
-        this.routingConfig = routingConfig;
+        this.routingConfig = Objects.requireNonNull(
+                routingConfig,
+                "Routing configuration cannot be null");
     }
 
     @Override
     public boolean matches(Transaction transaction) {
         
-        if(transaction == null || transaction.getBank() == null){
+        if(transaction == null 
+            || transaction.getBank() == null
+            || transaction.getBank().isBlank()) {
         return false;
         }
 
-        String bank = transaction.getBank().toUpperCase();
+        String bank = transaction.getBank()
+            .trim()
+            .toUpperCase(Locale.ROOT);
 
         return routingConfig
             .getProviders()
             .values()
             .stream()
+            .filter(Objects::nonNull)
             .anyMatch(provider ->
                     provider.supportedBanks()
-                            .contains(bank));
+                    .stream()
+                    .filter(Objects::nonNull)
+                    .anyMatch(supportedBank ->
+                        supportedBank.trim()
+                            .equalsIgnoreCase(bank)
+                    )
+            );
     }
 
 
-    @Override 
+    @Override
     public RuleType ruleType() {
         return RuleType.BANK_SUPPORT;
+    }
+
+    @Override
+    public String ruleId() {
+        return "BANK_SUPPORT_RULE";
     }
 }
 

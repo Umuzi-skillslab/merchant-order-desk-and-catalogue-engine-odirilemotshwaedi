@@ -3,7 +3,11 @@ package com.paynest.routing;
 import com.paynest.config.RoutingConfig;
 import com.paynest.config.ProviderConfig;
 import com.paynest.domain.Transaction;
+import com.paynest.providers.ProviderA;
+import com.paynest.providers.ProviderB;
 import com.paynest.rules.RuleType;
+import com.paynest.rules.AmountRoutingRule;
+import com.paynest.rules.BankSupportRule;
 import com.paynest.rules.RoutingRule;
 import org.junit.jupiter.api.Test;
 
@@ -176,6 +180,48 @@ class RoutingPriorityTest {
                         executionOrder);
         }
 
+
+        @Test
+        void equalPriorityRulesSelectProviderUsingInsertionOrder() {
+
+                RoutingConfig config = sharedFnbRoutingConfig();
+
+                RoutingEngine engine = new DefaultRoutingEngine(
+                        config,
+                        List.of(
+                                new AmountRoutingRule(1, config, "ProviderB"),
+                                new AmountRoutingRule(1, config, "ProviderA"),
+                                new BankSupportRule(0, config)
+                        ),
+                        List.of(
+                                new ProviderB(true),
+                                new ProviderA(true)
+                        )
+                );
+
+                RouteDecision decision = engine.route(
+                        new Transaction(
+                                new BigDecimal("500"),
+                                "FNB",
+                                Instant.now()
+                        )
+                );
+
+                assertNotNull(decision.getSelectedProvider());
+
+                assertEquals(
+                        "ProviderB",
+                        decision.getSelectedProvider().providerId()
+                );
+
+                assertFalse(decision.isFallbackUsed());
+
+                assertTrue(
+                        decision.getReason().contains("AMOUNT_ROUTE:ProviderB")
+                );
+        }
+
+
         private static RoutingConfig routingConfig() {
 
                 return new RoutingConfig(
@@ -192,6 +238,27 @@ class RoutingPriorityTest {
                                 new ProviderConfig(
                                         "ProviderB",
                                         Set.of("CAPITEC")
+                                )
+                        )
+                );
+        }
+
+        private static RoutingConfig sharedFnbRoutingConfig() {
+
+                return new RoutingConfig(
+                        new BigDecimal("1000"),
+                        "ProviderA",
+                        "ProviderB",
+                        Map.of(
+                                "ProviderA",
+                                new ProviderConfig(
+                                        "ProviderA",
+                                        Set.of("FNB")
+                                ),
+                                "ProviderB",
+                                new ProviderConfig(
+                                        "ProviderB",
+                                        Set.of("FNB")
                                 )
                         )
                 );

@@ -26,12 +26,7 @@ public class ProviderA extends BasePaymentProvider {
             return false;
         }
 
-        // Provider A integration is represented here by the provider availability check.
+        //Simulated Provider A processing.
         return true;
-    }
-
-    @Override
-    public boolean supportsBank(String bank) {
-        return bank != null && !bank.trim().isEmpty();
     }
 }
