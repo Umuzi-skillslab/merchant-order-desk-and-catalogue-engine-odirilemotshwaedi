@@ -21,7 +21,7 @@ public class BankSupportRule extends AbstractRoutingRule {
     }
     
     public void setProviders(List<PaymentProvider> providers) {
-        
+
         if (providers == null) {
             throw new IllegalArgumentException(
                     "Providers are required.");
@@ -33,6 +33,6 @@ public class BankSupportRule extends AbstractRoutingRule {
     @Override public boolean matches(Transaction transaction) {
         
         return transaction != null 
-            && providers.stream().anyMatch(paymentProvider ->     paymentProvider.supportsBank(transaction.getBank()));
+            && providers.stream().anyMatch(paymentProvider -> paymentProvider.supportsBank(transaction.getBank()));
     }
 }
