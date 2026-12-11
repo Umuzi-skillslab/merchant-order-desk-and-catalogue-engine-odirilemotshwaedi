@@ -2,9 +2,6 @@ package com.paynest.rules;
 
 import com.paynest.domain.Transaction;
 
-/**
- * A rule that may influence which payment provider is selected (Capstone 3).
- */
 public interface RoutingRule {
 
     /**
@@ -21,22 +18,10 @@ public interface RoutingRule {
     int priority();
 
     /**
-     * @return the type of this rule
-     */
-    RuleType ruleType();
-
-    /**
      * Stable identifier for audit and tie-breaking.
      */
-    default String ruleId() {
-        return getClass().getSimpleName();
-    }
+    default String ruleName() {
 
-    /**
-     * Provider nominated by this rule.
-     * Rules that do not nominate providers return null.
-     */
-    default String candidateProviderId() {
-        return null;
+         return getClass().getSimpleName(); 
     }
 }

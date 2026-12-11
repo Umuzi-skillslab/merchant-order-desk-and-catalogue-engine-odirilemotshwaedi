@@ -1,13 +1,7 @@
+
 package com.paynest.routing;
 
-import com.paynest.config.RoutingConfig;
-import com.paynest.config.ProviderConfig;
 import com.paynest.domain.Transaction;
-import com.paynest.providers.ProviderA;
-import com.paynest.providers.ProviderB;
-import com.paynest.rules.RuleType;
-import com.paynest.rules.AmountRoutingRule;
-import com.paynest.rules.BankSupportRule;
 import com.paynest.rules.RoutingRule;
 import org.junit.jupiter.api.Test;
 
@@ -15,252 +9,87 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Verifies that routing rules execute in ascending priority order.
- */
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 class RoutingPriorityTest {
 
-        /**
-         * Lower priority values must execute before higher priority values.
-         */
+        private static final Instant TEST_TIMESTAMP =
+                Instant.parse("2026-12-11T10:00:00Z");
+
         @Test
         void lowerPriorityRuleEvaluatesFirst() {
 
-                List<String> executionOrder =
-                        new ArrayList<>();
+                List<String> executionOrder = new ArrayList<>();
 
-                RoutingRule priorityTwoRule =
-                        new RoutingRule() {
+                RoutingRule priorityTwo =
+                        rule(2, "priority2", executionOrder);
 
-                        @Override
-                        public boolean matches(
-                                Transaction transaction) {
-
-                                executionOrder.add("priority2");
-                                return false;
-                        }
-
-                        @Override
-                        public int priority() {
-                                return 2;
-                        }
-
-                        @Override
-                        public RuleType ruleType() {
-                                return RuleType.PRIMARY_ROUTE;
-                        }
-                        };
-
-                RoutingRule priorityOneRule =
-                        new RoutingRule() {
-
-                        @Override
-                        public boolean matches(
-                                Transaction transaction) {
-
-                                executionOrder.add("priority1");
-                                return false;
-                        }
-
-                        @Override
-                        public int priority() {
-                                return 1;
-                        }
-
-                        @Override
-                        public RuleType ruleType() {
-                                return RuleType.PRIMARY_ROUTE;
-                        }
-                        };
+                RoutingRule priorityOne =
+                        rule(1, "priority1", executionOrder);
 
                 RoutingEngine engine =
                         new DefaultRoutingEngine(
-                                routingConfig(),
-                                List.of(
-                                        priorityTwoRule,
-                                        priorityOneRule
-                                ),
-                                List.of()
-                        );
+                                List.of(priorityTwo, priorityOne),
+                                List.of());
 
-                engine.route(
-                        new Transaction(
-                                new BigDecimal("500"),
-                                "FNB",
-                                Instant.now()
-                        )
-                );
+                engine.route(transaction());
 
                 assertEquals(
-                        List.of(
-                                "priority1",
-                                "priority2"
-                        ),
-                        executionOrder
-                );
+                        List.of("priority1", "priority2"),
+                        executionOrder);
         }
 
         @Test
         void equalPriorityRulesMaintainInsertionOrder() {
 
-                List<String> executionOrder =
-                        new ArrayList<>();
+                List<String> executionOrder = new ArrayList<>();
 
-                RoutingRule firstRule =
-                        new RoutingRule() {
+                RoutingRule first =
+                        rule(1, "first", executionOrder);
 
-                                @Override
-                                public boolean matches(
-                                        Transaction transaction) {
-
-                                executionOrder.add("first");
-                                return false;
-                                }
-
-                                @Override
-                                public int priority() {
-                                return 1;
-                                }
-
-                                @Override
-                                public RuleType ruleType() {
-                                return RuleType.PRIMARY_ROUTE;
-                                }
-                        };
-
-                RoutingRule secondRule =
-                        new RoutingRule() {
-
-                                @Override
-                                public boolean matches(
-                                        Transaction transaction) {
-
-                                executionOrder.add("second");
-                                return false;
-                                }
-
-                                @Override
-                                public int priority() {
-                                return 1;
-                                }
-
-                                @Override
-                                public RuleType ruleType() {
-                                return RuleType.PRIMARY_ROUTE;
-                                }
-                        };
+                RoutingRule second =
+                        rule(1, "second", executionOrder);
 
                 RoutingEngine engine =
                         new DefaultRoutingEngine(
-                                routingConfig(),
-                                List.of(
-                                        firstRule,
-                                        secondRule
-                                ),
-                                List.of()
-                        );
+                                List.of(first, second),
+                                List.of());
 
-                engine.route(
-                        new Transaction(
-                                new BigDecimal("500"),
-                                "FNB",
-                                Instant.now()
-                        )
-                );
+                engine.route(transaction());
 
                 assertEquals(
-                        List.of(
-                                "first",
-                                "second"
-                        ),
+                        List.of("first", "second"),
                         executionOrder);
         }
 
+        private static RoutingRule rule(
+                int priority,
+                String name,
+                List<String> executionOrder) {
 
-        @Test
-        void equalPriorityRulesSelectProviderUsingInsertionOrder() {
+                return new RoutingRule() {
 
-                RoutingConfig config = sharedFnbRoutingConfig();
+                @Override
+                public boolean matches(Transaction transaction) {
 
-                RoutingEngine engine = new DefaultRoutingEngine(
-                        config,
-                        List.of(
-                                new AmountRoutingRule(1, config, "ProviderB"),
-                                new AmountRoutingRule(1, config, "ProviderA"),
-                                new BankSupportRule(0, config)
-                        ),
-                        List.of(
-                                new ProviderB(true),
-                                new ProviderA(true)
-                        )
-                );
+                        executionOrder.add(name);
+                        return false;
+                }
 
-                RouteDecision decision = engine.route(
-                        new Transaction(
-                                new BigDecimal("500"),
-                                "FNB",
-                                Instant.now()
-                        )
-                );
+                @Override
+                public int priority() {
 
-                assertNotNull(decision.getSelectedProvider());
-
-                assertEquals(
-                        "ProviderB",
-                        decision.getSelectedProvider().providerId()
-                );
-
-                assertFalse(decision.isFallbackUsed());
-
-                assertTrue(
-                        decision.getReason().contains("AMOUNT_ROUTE:ProviderB")
-                );
+                        return priority;
+                }
+                };
         }
 
+        private static Transaction transaction() {
 
-        private static RoutingConfig routingConfig() {
-
-                return new RoutingConfig(
-                        new BigDecimal("1000"),
-                        "ProviderA",
-                        "ProviderB",
-                        Map.of(
-                                "ProviderA",
-                                new ProviderConfig(
-                                        "ProviderA",
-                                        Set.of("FNB")
-                                ),
-                                "ProviderB",
-                                new ProviderConfig(
-                                        "ProviderB",
-                                        Set.of("CAPITEC")
-                                )
-                        )
-                );
-        }
-
-        private static RoutingConfig sharedFnbRoutingConfig() {
-
-                return new RoutingConfig(
-                        new BigDecimal("1000"),
-                        "ProviderA",
-                        "ProviderB",
-                        Map.of(
-                                "ProviderA",
-                                new ProviderConfig(
-                                        "ProviderA",
-                                        Set.of("FNB")
-                                ),
-                                "ProviderB",
-                                new ProviderConfig(
-                                        "ProviderB",
-                                        Set.of("FNB")
-                                )
-                        )
-                );
+                return new Transaction(
+                        new BigDecimal("500"),
+                        "FNB",
+                        TEST_TIMESTAMP);
         }
 }

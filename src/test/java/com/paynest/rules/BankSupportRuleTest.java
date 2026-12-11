@@ -1,154 +1,105 @@
+
 package com.paynest.rules;
 
-import com.paynest.config.RoutingConfig;
-import com.paynest.config.ProviderConfig;
 import com.paynest.domain.Transaction;
+import com.paynest.providers.PaymentProvider;
+import com.paynest.providers.ProviderA;
+import com.paynest.providers.ProviderB;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Map;
-import java.util.Set;
+import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BankSupportRuleTest {
+
+    private static final Instant TEST_TIMESTAMP =
+            Instant.parse("2026-12-11T10:00:00Z");
 
     @Test
     void nullTransactionReturnsFalse() {
 
-        BankSupportRule rule =
-                new BankSupportRule(
-                        0,
-                        routingConfig());
-
         assertFalse(
-                rule.matches(null));
+                rule(List.of(new ProviderA()))
+                        .matches(null));
     }
 
     @Test
     void nullBankReturnsFalse() {
 
-        BankSupportRule rule =
-                new BankSupportRule(
-                        0,
-                        routingConfig());
-
         assertFalse(
-                rule.matches(
-                        transactionWithBank(null)));
+                rule(List.of(new ProviderA()))
+                        .matches(transactionWithBank(null)));
     }
 
     @Test
     void blankBankReturnsFalse() {
 
-        BankSupportRule rule =
-                new BankSupportRule(
-                        0,
-                        routingConfig());
-
         assertFalse(
-                rule.matches(
-                        transactionWithBank("   ")));
+                rule(List.of(new ProviderA()))
+                        .matches(transactionWithBank("   ")));
     }
 
     @Test
     void fnbReturnsTrueWhenProviderASupportsIt() {
 
-        BankSupportRule rule =
-                new BankSupportRule(
-                        0,
-                        routingConfig());
-
         assertTrue(
-                rule.matches(
-                        transactionWithBank("FNB")));
+                rule(List.of(new ProviderA()))
+                        .matches(transactionWithBank("FNB")));
     }
 
     @Test
     void capitecReturnsTrueWhenProviderBSupportsIt() {
 
-        BankSupportRule rule =
-                new BankSupportRule(
-                        0,
-                        routingConfig());
-
         assertTrue(
-                rule.matches(
-                        transactionWithBank("CAPITEC")));
+                rule(List.of(new ProviderB()))
+                        .matches(transactionWithBank("CAPITEC")));
     }
 
     @Test
     void unsupportedBankReturnsFalse() {
 
-        BankSupportRule rule =
-                new BankSupportRule(
-                        0,
-                        routingConfig());
-
         assertFalse(
-                rule.matches(
-                        transactionWithBank("DISCOVERY")));
+                rule(List.of(new ProviderA()))
+                        .matches(transactionWithBank("DISCOVERY")));
     }
 
     @Test
     void lowercaseBankIdentifierReturnsCorrectResult() {
 
-        BankSupportRule rule =
-                new BankSupportRule(
-                        0,
-                        routingConfig());
-
         assertTrue(
-                rule.matches(
-                        transactionWithBank("fnb")));
+                rule(List.of(new ProviderA()))
+                        .matches(transactionWithBank("fnb")));
     }
 
     @Test
     void bankIdentifierWithSurroundingWhitespaceReturnsCorrectResult() {
 
-        BankSupportRule rule =
-                new BankSupportRule(
-                        0,
-                        routingConfig());
-
         assertTrue(
-                rule.matches(
-                        transactionWithBank("  FNB  ")));
+                rule(List.of(new ProviderA()))
+                        .matches(transactionWithBank("  FNB  ")));
     }
 
-    private static Transaction transactionWithBank(
-            String bank) {
+    private static BankSupportRule rule(
+            List<PaymentProvider> providers) {
+
+        return new BankSupportRule(0, providers);
+    }
+
+    private static Transaction transactionWithBank(String bank) {
 
         return new Transaction(
                 new BigDecimal("500"),
                 "FNB",
-                Instant.now()) {
+                TEST_TIMESTAMP) {
 
             @Override
             public String getBank() {
                 return bank;
             }
         };
-    }
-
-    private static RoutingConfig routingConfig() {
-        return new RoutingConfig(
-                new BigDecimal("1000"),
-                "ProviderA",
-                "ProviderB",
-                Map.of(
-                        "ProviderA",
-                        new ProviderConfig(
-                                "ProviderA",
-                                Set.of("FNB")
-                        ),
-                        "ProviderB",
-                        new ProviderConfig(
-                                "ProviderB",
-                                Set.of("CAPITEC")
-                        )
-                )
-        );
     }
 }

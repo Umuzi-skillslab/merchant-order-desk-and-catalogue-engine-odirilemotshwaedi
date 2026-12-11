@@ -1,32 +1,21 @@
+
 package com.paynest.providers;
 
-import com.paynest.domain.Transaction;
+import java.util.Set;
 
 /**
- * Simulated Provider A implementation.
- * Processing succeeds when the provider is available
- * and a valid transaction is supplied.
+ * Simulated standard-value rail.
+ * Supports FNB and Standard Bank.
+ * Availability can be changed through setAvailable().
  */
-
 public class ProviderA extends BasePaymentProvider {
 
-
-    public ProviderA(
-            boolean available){
-
-        super(available);
+    public ProviderA() {
+        super(Set.of("FNB", "STANDARD BANK"));
     }
 
     @Override
-    public boolean process(Transaction transaction) {
-        if (transaction == null
-                || transaction.getAmount() == null
-                || transaction.getAmount().compareTo(java.math.BigDecimal.ZERO) <= 0
-                || !isAvailable()) {
-            return false;
-        }
-
-        //Simulated Provider A processing.
-        return true;
+    public String getProviderId() {
+        return "ProviderA";
     }
 }

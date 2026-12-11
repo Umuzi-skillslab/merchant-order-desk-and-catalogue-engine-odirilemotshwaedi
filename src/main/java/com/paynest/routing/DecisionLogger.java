@@ -1,41 +1,24 @@
 
 package com.paynest.routing;
 
-import com.paynest.providers.PaymentProvider;
-
-/**
- * Logs routing outcomes for audit purposes.
- */
 public class DecisionLogger {
 
-    public void log(RouteDecision decision) {
+        public void log(RouteDecision decision) {
 
-        if (decision == null) {
-            throw new IllegalArgumentException(
-                    "Route decision is required.");
+                if (decision == null) {
+                        throw new IllegalArgumentException("Route decision is required.");
+                }
+
+                String providerId = decision.getSelectedProvider() == null
+                        ? "NONE"
+                        : decision.getSelectedProvider().getProviderId();
+
+                System.out.println("[RouteDecision]");
+                System.out.println("reason=" + decision.getReason());
+                System.out.println("provider=" + providerId);
+                System.out.println("fallbackUsed=" + decision.isFallbackUsed());
+
+                decision.getAppliedRules().forEach(
+                        item -> System.out.println("audit: " + item));
         }
-
-        PaymentProvider provider =
-                decision.getSelectedProvider();
-
-        String providerName =
-                provider != null
-                        ? provider.providerId()
-                        : "NONE";
-
-        System.out.printf(
-                "[RouteDecision] provider=%s rules=%s "
-                        + "providerChecks=%s fallbackAttempted=%s "
-                        + "fallbackOutcome=%s fallbackUsed=%s "
-                        + "fallbackAction=%s reason=%s%n",
-                providerName,
-                decision.getAppliedRules(),
-                decision.getProviderChecks(),
-                decision.isFallbackAttempted(),
-                decision.getFallbackOutcome(),
-                decision.isFallbackUsed(),
-                decision.getFallbackAction(),
-                decision.getReason()
-        );
-    }
 }

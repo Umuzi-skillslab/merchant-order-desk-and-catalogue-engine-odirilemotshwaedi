@@ -1,295 +1,414 @@
+
 package com.paynest.routing;
 
-import com.paynest.config.ProviderConfig;
 import com.paynest.config.RoutingConfig;
 import com.paynest.domain.Transaction;
 import com.paynest.providers.PaymentProvider;
+import com.paynest.rules.AmountRoutingRule;
+import com.paynest.rules.BankSupportRule;
+import com.paynest.rules.FallbackRule;
 import com.paynest.rules.RoutingRule;
-import com.paynest.rules.RuleType;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
+import java.util.Set;
 
-/**
- * Default implementation of the payment routing engine.
- *
- * Rules are evaluated in ascending priority order. Java's stable list sort
- * preserves their original insertion order when priorities are equal.
- * Provider candidates with equal rule priority are resolved alphabetically
- * by provider ID. Provider failover is recorded separately from rule matches.
- */
 public class DefaultRoutingEngine implements RoutingEngine {
 
-        private final RoutingConfig routingConfig;
         private final List<RoutingRule> rules;
         private final List<PaymentProvider> providers;
+        private final RoutingConfig config;
 
         public DefaultRoutingEngine(
-                RoutingConfig routingConfig,
                 List<RoutingRule> rules,
                 List<PaymentProvider> providers) {
 
-                this.routingConfig = Objects.requireNonNull(
-                        routingConfig,
-                        "Routing configuration is required.");
-                Objects.requireNonNull(rules, "Routing rules are required.");
-                Objects.requireNonNull(providers, "Payment providers are required.");
+                this(rules, providers, new RoutingConfig());
+        }
 
-                if (rules.stream().anyMatch(Objects::isNull)) {
+        public DefaultRoutingEngine(
+                List<RoutingRule> rules,
+                List<PaymentProvider> providers,
+                RoutingConfig config) {
+
+                if (rules == null || providers == null || config == null) {
                 throw new IllegalArgumentException(
-                        "Routing rules cannot contain null entries.");
+                        "Rules, providers and config are required.");
                 }
-                if (providers.stream().anyMatch(Objects::isNull)) {
+
+                if (rules.stream().anyMatch(java.util.Objects::isNull)
+                        || providers.stream().anyMatch(java.util.Objects::isNull)) {
+
                 throw new IllegalArgumentException(
-                        "Payment providers cannot contain null entries.");
+                        "Rules and providers cannot contain null entries.");
                 }
 
                 this.rules = new ArrayList<>(rules);
                 this.providers = new ArrayList<>(providers);
+                this.config = config;
         }
 
         @Override
         public RouteDecision route(Transaction transaction) {
 
                 if (transaction == null) {
-                throw new IllegalArgumentException("Transaction is required.");
+                        throw new IllegalArgumentException(
+                        "Transaction is required.");
                 }
 
-                // List.sort is stable: equal-priority rules retain insertion order.
-                List<RoutingRule> sortedRules = new ArrayList<>(rules);
-                sortedRules.sort(Comparator.comparingInt(RoutingRule::priority));
+                if (transaction.getAmount() == null
+                        || transaction.getAmount().signum() <= 0) {
 
-                List<String> appliedRules = new ArrayList<>();
-                List<String> providerChecks = new ArrayList<>();
-                List<RoutingRule> matchingPrimaryRules = new ArrayList<>();
-                List<RoutingRule> fallbackRules = new ArrayList<>();
-                boolean hasBankSupportRules = false;
-                boolean bankSupportMatched = false;
-
-                /*
-                * Evaluate all non-fallback rules in priority order. In particular,
-                * do not require a BankSupportRule to be present: small/custom rule
-                * sets must still execute their PRIMARY_ROUTE rules.
-                */
-                for (RoutingRule rule : sortedRules) {
-                RuleType type = rule.ruleType();
-
-                if (type == RuleType.FALLBACK) {
-                        fallbackRules.add(rule);
-                        continue;
+                        throw new IllegalArgumentException(
+                        "Transaction amount must be positive.");
                 }
 
-                boolean matched = rule.matches(transaction);
-                appliedRules.add(rule.getClass().getSimpleName() + "=" + matched);
+                List<String> audit = new ArrayList<>();
 
-                if (type == RuleType.BANK_SUPPORT) {
-                        hasBankSupportRules = true;
-                        if (matched) {
-                        bankSupportMatched = true;
-                        }
-                } else if (type == RuleType.PRIMARY_ROUTE && matched
-                        && rule.candidateProviderId() != null
-                        && !rule.candidateProviderId().isBlank()) {
-                        matchingPrimaryRules.add(rule);
-                }
-                }
+                // Lower priority numbers execute first.
+                // Java's stable sort preserves insertion order for ties.
+                List<RoutingRule> orderedRules = new ArrayList<>(rules);
 
-                // If bank support rules were supplied, at least one must match.
-                // If none were supplied, custom rule sets can still be evaluated.
-                boolean bankSupported = !hasBankSupportRules || bankSupportMatched;
+                orderedRules.sort(
+                        Comparator.comparingInt(RoutingRule::priority));
 
-                // Evaluate fallback rules as part of the audit trail even when the
-                // primary route succeeds. They match only when no primary rule did.
+                boolean smallPayment = transaction.getAmount().compareTo(
+                        BigDecimal.valueOf(
+                                config.threshold("smallPayment", 1_000.00))) <= 0;
+
+                List<PaymentProvider> orderedProviders =
+                        orderProviders(smallPayment);
+
+                boolean bankSupported = false;
                 boolean fallbackRuleMatched = false;
-                for (RoutingRule rule : fallbackRules) {
-                boolean ruleMatches = rule.matches(transaction);
-                boolean effectiveMatch = bankSupported
-                        && matchingPrimaryRules.isEmpty()
-                        && ruleMatches;
+                boolean amountRulePresent = false;
+                boolean bankRulePresent = false;
+                boolean fallbackRulePresent = false;
 
-                appliedRules.add(
-                        rule.getClass().getSimpleName() + "=" + effectiveMatch);
+                // Evaluate rules without modifying their internal provider lists.
+                for (RoutingRule rule : orderedRules) {
 
-                if (effectiveMatch) {
-                        fallbackRuleMatched = true;
+                boolean matched;
+
+                if (rule instanceof BankSupportRule) {
+
+                        bankRulePresent = true;
+
+                        matched = orderedProviders.stream()
+                                .anyMatch(provider ->
+                                        provider.supportsBank(transaction.getBank()));
+
+                        bankSupported = matched;
+
+                } else if (rule instanceof FallbackRule) {
+
+                        fallbackRulePresent = true;
+
+                        matched = fallbackEligible(
+                                orderedProviders,
+                                transaction);
+
+                        fallbackRuleMatched = matched;
+
+                } else {
+
+                        matched = rule.matches(transaction);
+
+                        if (rule instanceof AmountRoutingRule) {
+                        amountRulePresent = true;
+                        smallPayment = matched;
+                        }
                 }
+
+                audit.add(
+                        rule.ruleName()
+                                + " = " + matched
+                                + " (priority = " + rule.priority() + ")");
                 }
 
-                // An explicitly unsupported bank is not eligible for fallback.
+                // Defensive check when no BankSupportRule is configured.
+                if (!bankRulePresent) {
+
+                bankSupported = orderedProviders.stream()
+                        .anyMatch(provider ->
+                                provider.supportsBank(transaction.getBank()));
+                }
+
+                // Unsupported banks never trigger fallback.
                 if (!bankSupported) {
+
                 return new RouteDecision(
                         null,
                         "Bank '" + transaction.getBank()
-                                + "' is not supported by any provider.",
-                        appliedRules,
-                        providerChecks,
-                        "not-attempted",
-                        false,
-                        FallbackOutcome.NOT_ATTEMPTED,
+                                + "' is not supported by any configured provider.",
+                        audit,
                         false);
                 }
 
-                for (RoutingRule rule : matchingPrimaryRules) {
-                String providerId = rule.candidateProviderId();
-                PaymentProvider provider = findProvider(providerId);
-
-                boolean available = checkAvailability(
-                        provider, providerId, providerChecks);
-                boolean supportsBank = checkBankSupport(
-                        provider, providerId, transaction.getBank(), providerChecks);
-
-                if (available && supportsBank) {
-                        return new RouteDecision(
-                                provider,
-                                "Selected " + providerId
-                                        + " using rule " + rule.ruleId()
-                                        + " at priority " + rule.priority() + ".",
-                                appliedRules,
-                                providerChecks,
-                                "not-attempted",
-                                false,
-                                FallbackOutcome.NOT_ATTEMPTED,
-                                false);
-                }
-                }
-
-                // A matched primary route whose provider failed eligibility triggers
-                // operational failover; it does not turn FallbackRule into a match.
-                if (!matchingPrimaryRules.isEmpty()) {
-                return attemptFallback(
-                        transaction,
-                        appliedRules,
-                        providerChecks,
-                        "Primary providers were unavailable or unsupported for bank "
-                                + transaction.getBank() + ".");
-                }
-
-                if (fallbackRuleMatched) {
-                return attemptFallback(
-                        transaction,
-                        appliedRules,
-                        providerChecks,
-                        "No primary routing rule matched.");
-                }
+                if (orderedProviders.isEmpty()) {
 
                 return new RouteDecision(
                         null,
-                        "Bank is supported but no eligible routing rule or provider is available.",
-                        appliedRules,
-                        providerChecks,
-                        "not-attempted",
-                        false,
-                        FallbackOutcome.NOT_ATTEMPTED,
+                        "No registered payment providers are available.",
+                        audit,
                         false);
-        }
-
-        private RouteDecision attemptFallback(
-                Transaction transaction,
-                List<String> appliedRules,
-                List<String> providerChecks,
-                String reason) {
-
-                String fallbackProviderId = routingConfig.getFallbackProviderId();
-                PaymentProvider fallbackProvider = findProvider(fallbackProviderId);
-
-                boolean available = checkAvailability(
-                        fallbackProvider, fallbackProviderId, providerChecks);
-                boolean supportsBank = checkBankSupport(
-                        fallbackProvider,
-                        fallbackProviderId,
-                        transaction.getBank(),
-                        providerChecks);
-
-                FallbackOutcome outcome;
-                if (fallbackProvider == null) {
-                outcome = FallbackOutcome.PROVIDER_NOT_CONFIGURED;
-                } else if (!available) {
-                outcome = FallbackOutcome.PROVIDER_UNAVAILABLE;
-                } else if (!supportsBank) {
-                outcome = FallbackOutcome.BANK_NOT_SUPPORTED;
-                } else {
-                outcome = FallbackOutcome.SELECTED;
                 }
 
-                boolean fallbackUsed = outcome == FallbackOutcome.SELECTED;
-                String description = outcome.name()
-                        .toLowerCase(Locale.ROOT)
-                        .replace('_', ' ');
-                String fallbackAction = fallbackUsed
-                        ? "attempted; selected " + fallbackProviderId
-                        : "attempted; " + description.replace(' ', '-');
-                String decisionReason = fallbackUsed
-                        ? reason + " Fallback provider " + fallbackProviderId + " selected."
-                        : reason + " Fallback attempt failed: " + description + ".";
+                // Use configured threshold when no amount rule is supplied.
+                if (!amountRulePresent) {
+
+                smallPayment = transaction.getAmount().compareTo(
+                        BigDecimal.valueOf(
+                                config.threshold("smallPayment", 1_000.00))) <= 0;
+                }
+
+                String preferredProviderId = smallPayment
+                        ? config.getSmallPaymentProviderId()
+                        : config.getProviderPriority().get(0);
+
+                PaymentProvider preferredProvider = findProvider(
+                        orderedProviders,
+                        preferredProviderId);
+
+                if (preferredProvider == null) {
+
+                audit.add(
+                        "Preferred provider registered = false ("
+                                + preferredProviderId + ")");
 
                 return new RouteDecision(
-                        fallbackUsed ? fallbackProvider : null,
-                        decisionReason,
-                        appliedRules,
-                        providerChecks,
-                        fallbackAction,
-                        true,
-                        outcome,
-                        fallbackUsed);
+                        null,
+                        "Configured preferred provider '"
+                                + preferredProviderId
+                                + "' is not registered.",
+                        audit,
+                        false);
+                }
+
+                audit.add(
+                        "Preferred provider = "
+                                + preferredProvider.getProviderId());
+
+                // Capture each provider's eligibility once for this decision.
+                List<PaymentProvider> eligibleProviders = new ArrayList<>();
+
+                boolean primarySupported =
+                        preferredProvider.supportsBank(transaction.getBank());
+
+                boolean primaryAvailable =
+                        preferredProvider.isAvailable();
+
+                for (PaymentProvider provider : orderedProviders) {
+
+                boolean supported =
+                        provider.supportsBank(transaction.getBank());
+
+                boolean available = provider.isAvailable();
+
+                audit.add(
+                        provider.getProviderId()
+                                + ".supportsBank = " + supported);
+
+                audit.add(
+                        provider.getProviderId()
+                                + ".available = " + available);
+
+                if (supported && available) {
+                        eligibleProviders.add(provider);
+                }
+                }
+
+                // Preferred provider can process the transaction.
+                if (primarySupported && primaryAvailable) {
+
+                audit.add("Fallback attempted = false");
+                audit.add("Fallback succeeded = false");
+
+                return new RouteDecision(
+                        preferredProvider,
+                        "Selected " + preferredProvider.getProviderId()
+                                + " as the preferred "
+                                + (smallPayment
+                                        ? "small-payment"
+                                        : "standard-payment")
+                                + " provider.",
+                        audit,
+                        false);
+                }
+
+                // A supported bank with an ineligible primary triggers fallback.
+                audit.add("Fallback attempted = true");
+
+                if (!fallbackRulePresent) {
+
+                audit.add("Fallback succeeded = false");
+
+                return new RouteDecision(
+                        null,
+                        "Preferred provider cannot process the transaction "
+                                + "and no FallbackRule is configured.",
+                        audit,
+                        false);
+                }
+
+                if (!fallbackRuleMatched || eligibleProviders.isEmpty()) {
+
+                audit.add("Fallback succeeded = false");
+
+                return new RouteDecision(
+                        null,
+                        "Fallback was attempted, but no eligible alternative "
+                                + "provider was available.",
+                        audit,
+                        false);
+                }
+
+                PaymentProvider fallbackProvider = eligibleProviders.stream()
+                        .filter(provider -> provider != preferredProvider)
+                        .findFirst()
+                        .orElse(null);
+
+                if (fallbackProvider == null) {
+
+                audit.add("Fallback succeeded = false");
+
+                return new RouteDecision(
+                        null,
+                        "Fallback was attempted, but no alternative provider "
+                                + "could be selected.",
+                        audit,
+                        false);
+                }
+
+                audit.add(
+                        "Fallback provider selected = "
+                                + fallbackProvider.getProviderId());
+
+                audit.add("Fallback succeeded = true");
+
+                return new RouteDecision(
+                        fallbackProvider,
+                        "Selected " + fallbackProvider.getProviderId()
+                                + " as fallback because preferred provider "
+                                + preferredProvider.getProviderId()
+                                + " was "
+                                + (!primarySupported
+                                        ? "not configured for this bank."
+                                        : "unavailable."),
+                        audit,
+                        true);
         }
 
-        private PaymentProvider findProvider(String providerId) {
+        private boolean fallbackEligible(
+                List<PaymentProvider> orderedProviders,
+                Transaction transaction) {
+
+                if (orderedProviders.size() < 2) {
+                return false;
+                }
+
+                PaymentProvider preferred = orderedProviders.get(0);
+
+                boolean primaryCanRoute =
+                        preferred.supportsBank(transaction.getBank())
+                                && preferred.isAvailable();
+
+                if (primaryCanRoute) {
+                return false;
+                }
+
+                return orderedProviders.stream()
+                        .skip(1)
+                        .anyMatch(provider ->
+                                provider.supportsBank(transaction.getBank())
+                                        && provider.isAvailable());
+        }
+
+        private PaymentProvider findProvider(
+                List<PaymentProvider> orderedProviders,
+                String providerId) {
+
                 if (providerId == null || providerId.isBlank()) {
                 return null;
                 }
-                for (PaymentProvider provider : providers) {
-                if (providerId.equals(provider.providerId())) {
-                        return provider;
-                }
-                }
-                return null;
+
+                return orderedProviders.stream()
+                        .filter(provider ->
+                                provider.getProviderId()
+                                        .equalsIgnoreCase(providerId))
+                        .findFirst()
+                        .orElse(null);
         }
 
-        private boolean checkAvailability(
-                PaymentProvider provider,
-                String configuredProviderId,
-                List<String> providerChecks) {
+        private List<PaymentProvider> orderProviders(
+                boolean smallPayment) {
 
-                if (provider == null) {
-                providerChecks.add(configuredProviderId + ".available=not-configured");
-                return false;
+                List<PaymentProvider> ordered = new ArrayList<>();
+                Set<String> addedIds = new HashSet<>();
+
+                if (smallPayment) {
+
+                addProvider(
+                        config.getSmallPaymentProviderId(),
+                        ordered,
+                        addedIds);
                 }
-                boolean available = provider.isAvailable();
-                providerChecks.add(configuredProviderId + ".available=" + available);
-                return available;
+
+                for (String providerId : config.getProviderPriority()) {
+
+                addProvider(
+                        providerId,
+                        ordered,
+                        addedIds);
+                }
+
+                providers.stream()
+                        .filter(provider ->
+                                !addedIds.contains(
+                                        provider.getProviderId()
+                                                .toLowerCase(Locale.ROOT)))
+                        .sorted(Comparator.comparing(
+                                PaymentProvider::getProviderId,
+                                String.CASE_INSENSITIVE_ORDER))
+                        .forEach(provider -> {
+
+                        String id = provider.getProviderId()
+                                .toLowerCase(Locale.ROOT);
+
+                        if (addedIds.add(id)) {
+                                ordered.add(provider);
+                        }
+                        });
+
+                return ordered;
         }
 
-        private boolean checkBankSupport(
-                PaymentProvider provider,
-                String configuredProviderId,
-                String bank,
-                List<String> providerChecks) {
+        private void addProvider(
+                String providerId,
+                List<PaymentProvider> ordered,
+                Set<String> addedIds) {
 
-                if (provider == null) {
-                providerChecks.add(configuredProviderId
-                        + ".supportsBank=false (provider-not-configured)");
-                return false;
-                }
-                if (bank == null || bank.isBlank()) {
-                providerChecks.add(configuredProviderId
-                        + ".supportsBank=false (invalid-bank)");
-                return false;
+                if (providerId == null || providerId.isBlank()) {
+                return;
                 }
 
-                ProviderConfig providerConfig =
-                        routingConfig.providerConfig(configuredProviderId);
-                boolean supported = providerConfig != null
-                        && providerConfig.supportedBanks() != null
-                        && providerConfig.supportedBanks().stream()
-                                .filter(Objects::nonNull)
-                                .anyMatch(configuredBank ->
-                                        configuredBank.trim().equalsIgnoreCase(bank.trim()));
+                providers.stream()
+                        .filter(provider ->
+                                provider.getProviderId()
+                                        .equalsIgnoreCase(providerId))
+                        .findFirst()
+                        .ifPresent(provider -> {
 
-                providerChecks.add(
-                        configuredProviderId + ".supportsBank=" + supported);
-                return supported;
+                        String id = provider.getProviderId()
+                                .toLowerCase(Locale.ROOT);
+
+                        if (addedIds.add(id)) {
+                                ordered.add(provider);
+                        }
+                        });
         }
 }

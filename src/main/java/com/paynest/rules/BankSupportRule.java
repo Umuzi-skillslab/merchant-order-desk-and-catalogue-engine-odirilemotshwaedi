@@ -1,66 +1,38 @@
 package com.paynest.rules;
 
-import java.util.Locale;
-import java.util.Objects;
-
-import com.paynest.config.RoutingConfig;
 import com.paynest.domain.Transaction;
+import com.paynest.providers.PaymentProvider;
+import java.util.List;
 
-
-/**
- * Checks whether a transaction's bank is supported by any provider.
- */
+/** Matches when at least one configured processor accepts the transaction bank. */
 public class BankSupportRule extends AbstractRoutingRule {
 
-    private final RoutingConfig routingConfig;
+    private List<PaymentProvider> providers;
 
-    public BankSupportRule(
-            int priority, 
-            RoutingConfig routingConfig) {
-        super(priority);
-        this.routingConfig = Objects.requireNonNull(
-                routingConfig,
-                "Routing configuration cannot be null");
+    public BankSupportRule(int priority) {
+
+        this(priority, List.of()); 
     }
 
-    @Override
-    public boolean matches(Transaction transaction) {
+    public BankSupportRule(int priority, List<PaymentProvider> providers) { 
+
+        super(priority); 
+        setProviders(providers);
+    }
+    
+    public void setProviders(List<PaymentProvider> providers) {
         
-        if(transaction == null 
-            || transaction.getBank() == null
-            || transaction.getBank().isBlank()) {
-        return false;
+        if (providers == null) {
+            throw new IllegalArgumentException(
+                    "Providers are required.");
         }
 
-        String bank = transaction.getBank()
-            .trim()
-            .toUpperCase(Locale.ROOT);
-
-        return routingConfig
-            .getProviders()
-            .values()
-            .stream()
-            .filter(Objects::nonNull)
-            .anyMatch(provider ->
-                    provider.supportedBanks()
-                    .stream()
-                    .filter(Objects::nonNull)
-                    .anyMatch(supportedBank ->
-                        supportedBank.trim()
-                            .equalsIgnoreCase(bank)
-                    )
-            );
+        this.providers = List.copyOf(providers); 
     }
 
-
-    @Override
-    public RuleType ruleType() {
-        return RuleType.BANK_SUPPORT;
-    }
-
-    @Override
-    public String ruleId() {
-        return "BANK_SUPPORT_RULE";
+    @Override public boolean matches(Transaction transaction) {
+        
+        return transaction != null 
+            && providers.stream().anyMatch(paymentProvider ->     paymentProvider.supportsBank(transaction.getBank()));
     }
 }
-

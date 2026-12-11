@@ -25,7 +25,11 @@ public interface PaymentProvider {
      * Concrete providers may override this; custom implementations default
      * to their class name.
      */
-    default String providerId() {
+    default String getProviderId() {
         return getClass().getSimpleName();
+    }
+
+    default boolean supportsBank(String bank) {
+        return false; 
     }
 }

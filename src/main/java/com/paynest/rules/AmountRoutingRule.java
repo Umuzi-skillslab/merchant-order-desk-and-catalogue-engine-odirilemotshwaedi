@@ -1,62 +1,35 @@
 package com.paynest.rules;
 
+import java.math.BigDecimal;
+
 import com.paynest.config.RoutingConfig;
 import com.paynest.domain.Transaction;
 
-/**
- * Routes transactions according to configured amount thresholds.
- */
+/** Matches small-value transactions so the configured first rail is preferred. */
 public class AmountRoutingRule extends AbstractRoutingRule {
 
     private final RoutingConfig routingConfig;
-    private final String providerId;
 
-    public AmountRoutingRule(
-            int priority, 
-            RoutingConfig routingConfig) {
-        this(
-            priority, 
-            routingConfig,
-            routingConfig.getPrimaryProviderId());
+    public AmountRoutingRule(int priority) { 
+
+        this(priority, new RoutingConfig()); 
     }
-    
-    public AmountRoutingRule(
-            int priority, 
-            RoutingConfig routingConfig,
-            String providerId) {
 
-        super(priority);
-
-        if (routingConfig == null || providerId == null
-                || providerId.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Routing configuration and provider ID are required.");
+    public AmountRoutingRule(int priority, RoutingConfig config) { 
+        
+        super(priority); 
+        
+        if (config == null) {
+            throw new IllegalArgumentException("RoutingConfig is required.");
         }
-        this.routingConfig = routingConfig;
-        this.providerId = providerId;
+
+        this.routingConfig = config; 
     }
 
-    @Override
-    public boolean matches(Transaction transaction) {
-
+    @Override public boolean matches(Transaction transaction) {
+        
         return transaction != null
-                && transaction.getAmount() != null
                 && transaction.getAmount().compareTo(
-                        routingConfig.getAmountThreshold()) <= 0;
-    }
-
-    @Override
-    public RuleType ruleType() {
-        return RuleType.PRIMARY_ROUTE;
-    }
-
-    @Override
-    public String candidateProviderId() {
-        return providerId;
-    }
-
-    @Override
-    public String ruleId() {
-        return "AMOUNT_ROUTE:" + providerId;
+                        BigDecimal.valueOf(routingConfig.threshold("smallPayment", 1_000.00))) <= 0;
     }
 }

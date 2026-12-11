@@ -2,8 +2,6 @@ com\paynest\domain\Transaction.class
 com\paynest\payment\CardPayment.class
 com\paynest\service\CatalogueService.class
 com\paynest\service\OrderService.class
-com\paynest\routing\FallbackOutcome.class
-com\paynest\rules\RuleType.class
 com\paynest\providers\ProviderA.class
 com\paynest\config\RoutingConfig.class
 com\paynest\app\PayNestApplication.class
@@ -14,7 +12,6 @@ com\paynest\payment\PaymentProcessor.class
 com\paynest\rules\AbstractRoutingRule.class
 com\paynest\providers\PaymentProvider.class
 com\paynest\domain\Customer.class
-com\paynest\config\ProviderConfig.class
 com\paynest\routing\RoutingEngine.class
 com\paynest\risk\RiskLevel.class
 com\paynest\routing\DecisionLogger.class
@@ -29,7 +26,6 @@ com\paynest\domain\Order.class
 com\paynest\helperMethod\CurrencyFormatter.class
 com\paynest\domain\ReceiptPrinter.class
 com\paynest\payment\PaymentMethod.class
-com\paynest\risk\TransactionHistoryProvider.class
 com\paynest\rules\AmountRoutingRule.class
 com\paynest\payment\PayPalPayment.class
 com\paynest\rules\RoutingRule.class

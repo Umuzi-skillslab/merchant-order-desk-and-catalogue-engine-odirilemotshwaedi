@@ -1,163 +1,148 @@
+
 package com.paynest.risk;
 
+import com.paynest.config.RoutingConfig;
 import com.paynest.domain.Transaction;
+
 import org.junit.jupiter.api.Test;
-import java.time.Duration;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Unit tests for the BasicRiskEvaluator class.
- * These tests cover various scenarios to ensure that the risk evaluation logic
- * behaves as expected based on transaction amount and frequency.
- */
-
 class BasicRiskEvaluatorTest {
-    
-        private static final RiskConfig TEST_CONFIG =
-                new RiskConfig(
-                        new BigDecimal("1000"),
-                        new BigDecimal("5000"),
-                        10,
-                        Duration.ofHours(24)
-                );
 
-        // Test cases for BasicRiskEvaluator
+    private static final Instant START =
+            Instant.parse("2026-12-11T10:00:00Z");
 
-        /**
-         * Test that a small transaction is evaluated as low risk.
-         */
-        @Test
-        void returnsLowRiskForSmallTransaction() {
+    @Test
+    void smallAmountWithLowFrequencyIsLowRisk() {
 
-                TransactionHistoryProvider historyProvider =
-                        (bank, historyWindow) -> 1;
+        assertEquals(
+                RiskLevel.LOW,
+                evaluator().evaluate(
+                        transaction("500", "FNB", START)));
+    }
 
-                BasicRiskEvaluator evaluator =
-                        new BasicRiskEvaluator(
-                                TEST_CONFIG,
-                                historyProvider);
+    @Test
+    void mediumAmountIsMediumRisk() {
 
-                Transaction transaction = new Transaction(
-                        new BigDecimal("500"),
-                        "FNB",
-                        Instant.now());
+        assertEquals(
+                RiskLevel.MEDIUM,
+                evaluator().evaluate(
+                        transaction("5000", "FNB", START)));
+    }
 
-                assertEquals(
-                        RiskLevel.LOW,
-                        evaluator.evaluate(transaction));
-        }
-
-        // Test that a medium transaction is evaluated as medium risk.
-        @Test
-        void returnsMediumRiskForMidValueTransaction() {
-
-                TransactionHistoryProvider historyProvider =
-                        (bank, historyWindow) -> 2;
-
-                BasicRiskEvaluator evaluator =
-                        new BasicRiskEvaluator(
-                                TEST_CONFIG,
-                                historyProvider);
-
-                Transaction transaction = new Transaction(
-                        new BigDecimal("1500"),
-                        "FNB",
-                        Instant.now());
-
-                assertEquals(
-                        RiskLevel.MEDIUM,
-                        evaluator.evaluate(transaction));
-        }
-
-        // Test that a large transaction is evaluated as high risk.
-        @Test
-        void returnsHighRiskForLargeTransaction() {
-
-                TransactionHistoryProvider historyProvider =
-                        (bank, historyWindow) -> 1;
-
-                BasicRiskEvaluator evaluator =
-                        new BasicRiskEvaluator(
-                                TEST_CONFIG,
-                                historyProvider);
-
-                Transaction transaction = new Transaction(
-                        new BigDecimal("7000"),
-                        "FNB",
-                        Instant.now());
-
-                assertEquals(
-                        RiskLevel.HIGH,
-                        evaluator.evaluate(transaction));
-        }
-
-        // Test that a high transaction frequency is evaluated as high risk.
-        @Test
-        void returnsHighRiskForHighTransactionFrequency() {
-
-                TransactionHistoryProvider historyProvider =
-                        (bank, historyWindow) -> 12;
-
-                BasicRiskEvaluator evaluator =
-                        new BasicRiskEvaluator(
-                                TEST_CONFIG,
-                                historyProvider);
-
-                Transaction transaction = new Transaction(
-                        new BigDecimal("500"),
-                        "FNB",
-                        Instant.now());
-
-                assertEquals(
-                        RiskLevel.HIGH,
-                        evaluator.evaluate(transaction));
-        }
-
-        // Test that a transaction at the medium threshold is evaluated as medium risk.
-        @Test
-        void returnsMediumRiskAtMediumThreshold() {
-
-                TransactionHistoryProvider historyProvider =
-                        (bank, historyWindow) -> 1;
-
-                BasicRiskEvaluator evaluator =
-                        new BasicRiskEvaluator(
-                                TEST_CONFIG,
-                                historyProvider);
-
-                Transaction transaction = new Transaction(
-                        new BigDecimal("1000"),
-                        "FNB",
-                        Instant.now());
-
-                assertEquals(
-                        RiskLevel.MEDIUM,
-                        evaluator.evaluate(transaction));
-        }
-
-        // Test that a transaction at the high threshold is evaluated as high risk.
-        @Test
-        void returnsHighRiskAtHighThreshold() {
-
-        TransactionHistoryProvider historyProvider =
-                (bank, historyWindow) -> 1;
-
-        BasicRiskEvaluator evaluator =
-                new BasicRiskEvaluator(
-                        TEST_CONFIG,
-                        historyProvider);
-
-        Transaction transaction = new Transaction(
-                new BigDecimal("5000"),
-                "FNB",
-                Instant.now());
+    @Test
+    void highAmountIsHighRisk() {
 
         assertEquals(
                 RiskLevel.HIGH,
-                evaluator.evaluate(transaction));
+                evaluator().evaluate(
+                        transaction("20000", "FNB", START)));
+    }
+
+    @Test
+    void thirdRecentAttemptForSameBankIsMediumRisk() {
+
+        BasicRiskEvaluator evaluator = evaluator();
+
+        evaluator.evaluate(transaction("500", "FNB", START));
+
+        evaluator.evaluate(transaction(
+                "500", "FNB", START.plusSeconds(30)));
+
+        assertEquals(
+                RiskLevel.MEDIUM,
+                evaluator.evaluate(transaction(
+                        "500", "FNB", START.plusSeconds(60))));
+    }
+
+    @Test
+    void fifthRecentAttemptForSameBankIsHighRisk() {
+
+        BasicRiskEvaluator evaluator = evaluator();
+
+        for (int i = 0; i < 4; i++) {
+            evaluator.evaluate(transaction(
+                    "500",
+                    "FNB",
+                    START.plusSeconds(i * 30L)));
         }
+
+        assertEquals(
+                RiskLevel.HIGH,
+                evaluator.evaluate(transaction(
+                        "500",
+                        "FNB",
+                        START.plusSeconds(120))));
+    }
+
+    @Test
+    void frequencyIsTrackedSeparatelyForEachBank() {
+
+        BasicRiskEvaluator evaluator = evaluator();
+
+        evaluator.evaluate(transaction("500", "FNB", START));
+        evaluator.evaluate(transaction(
+                "500", "FNB", START.plusSeconds(10)));
+
+        assertEquals(
+                RiskLevel.LOW,
+                evaluator.evaluate(transaction(
+                        "500", "CAPITEC", START.plusSeconds(20))));
+    }
+
+    @Test
+    void attemptsOutsideHistoryWindowAreDiscarded() {
+
+        BasicRiskEvaluator evaluator = evaluator();
+
+        evaluator.evaluate(transaction("500", "FNB", START));
+        evaluator.evaluate(transaction(
+                "500", "FNB", START.plusSeconds(30)));
+
+        // More than ten minutes after the earlier attempts.
+        assertEquals(
+                RiskLevel.LOW,
+                evaluator.evaluate(transaction(
+                        "500",
+                        "FNB",
+                        START.plusSeconds(700))));
+    }
+
+    @Test
+    void rejectsNullTransaction() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> evaluator().evaluate(null));
+    }
+
+    private static BasicRiskEvaluator evaluator() {
+
+        RoutingConfig config = new RoutingConfig();
+
+        config.setThresholds(Map.of(
+                "risk.medium", 5_000.0,
+                "risk.high", 20_000.0,
+                "risk.mediumFrequency", 3.0,
+                "risk.frequency", 5.0,
+                "risk.window.minutes", 10.0));
+
+        return new BasicRiskEvaluator(config);
+    }
+
+    private static Transaction transaction(
+            String amount,
+            String bank,
+            Instant timestamp) {
+
+        return new Transaction(
+                new BigDecimal(amount),
+                bank,
+                timestamp);
+    }
 }

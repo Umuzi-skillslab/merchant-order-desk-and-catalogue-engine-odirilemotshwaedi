@@ -1,100 +1,67 @@
+
 package com.paynest.rules;
 
 import com.paynest.config.RoutingConfig;
-import com.paynest.config.ProviderConfig;
 import com.paynest.domain.Transaction;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
-import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AmountRoutingRuleTest {
 
-    /**
-     * Transactions below the configured threshold should match.
-     */
+    private static final Instant TEST_TIMESTAMP =
+            Instant.parse("2026-12-11T10:00:00Z");
+
     @Test
     void matchesAmountBelowThreshold() {
 
         AmountRoutingRule rule =
-                new AmountRoutingRule(
-                        1,
-                        routingConfig());
-
-        Transaction transaction =
-                new Transaction(
-                        new BigDecimal("500"),
-                        "FNB",
-                        Instant.now());
+                new AmountRoutingRule(1, routingConfig());
 
         assertTrue(
-                rule.matches(transaction));
+                rule.matches(transaction("500")));
     }
 
-    /**
-     * The threshold value itself should still match.
-     */
     @Test
     void matchesAmountAtThreshold() {
 
         AmountRoutingRule rule =
-                new AmountRoutingRule(
-                        1,
-                        routingConfig());
-
-        Transaction transaction =
-                new Transaction(
-                        new BigDecimal("1000"),
-                        "FNB",
-                        Instant.now());
+                new AmountRoutingRule(1, routingConfig());
 
         assertTrue(
-                rule.matches(transaction));
+                rule.matches(transaction("1000")));
     }
 
-    /**
-     * Amounts above the configured threshold should not match.
-     */
     @Test
     void rejectsAmountAboveThreshold() {
 
         AmountRoutingRule rule =
-                new AmountRoutingRule(
-                        1,
-                        routingConfig());
-
-        Transaction transaction =
-                new Transaction(
-                        new BigDecimal("5000"),
-                        "FNB",
-                        Instant.now());
+                new AmountRoutingRule(1, routingConfig());
 
         assertFalse(
-                rule.matches(transaction));
+                rule.matches(transaction("5000")));
+    }
+
+    private static Transaction transaction(String amount) {
+
+        return new Transaction(
+                new BigDecimal(amount),
+                "FNB",
+                TEST_TIMESTAMP);
     }
 
     private static RoutingConfig routingConfig() {
 
-        return new RoutingConfig(
-                new BigDecimal("1000"),
-                "ProviderA",
-                    "ProviderB",
-                    Map.of(
-                            "ProviderA",
-                            new ProviderConfig(
-                                    "ProviderA",
-                                    Set.of("FNB")
-                            ),
-                            "ProviderB",
-                            new ProviderConfig(
-                                    "ProviderB",
-                                    Set.of("CAPITEC")
-                            )
-                    )
-            );
-        }
+        RoutingConfig config = new RoutingConfig();
+
+        config.setThresholds(
+                Map.of("smallPayment", 1_000.0));
+
+        return config;
+    }
 }

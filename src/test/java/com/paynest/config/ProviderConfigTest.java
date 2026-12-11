@@ -1,69 +1,58 @@
 package com.paynest.config;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.Set;
-
 import org.junit.jupiter.api.Test;
 
-public class ProviderConfigTest {
+import java.util.List;
+import java.util.Map;
 
-    /**
-     * Test that the supported banks set is immutable.
-     */
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class ProviderConfigTest {
+
     @Test
-    void createsImmutableSupportedBankSet() {
+    void providerPriorityCanBeConfigured() {
 
-        ProviderConfig config =
-                new ProviderConfig(
-                        "ProviderA",
-                        Set.of("FNB")
-                );
+        RoutingConfig config = new RoutingConfig();
+        config.setProviderPriority(
+                List.of("ProviderB", "ProviderA"));
 
         assertEquals(
-                "ProviderA",
-                config.providerId());
-
-        assertTrue(
-                config.supportedBanks()
-                        .contains("FNB"));
-
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> config.supportedBanks()
-                        .add("CAPITEC"));
+                List.of("ProviderB", "ProviderA"),
+                config.getProviderPriority());
     }
 
-    /**
-     * Test that a blank provider id is rejected.
-     */
     @Test
-    void rejectsBlankProviderId() {
+    void blankProviderPriorityIsRejected() {
+
+        RoutingConfig config = new RoutingConfig();
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new ProviderConfig(
-                        "",
-                        Set.of("FNB")
-                ));
+                () -> config.setProviderPriority(
+                        List.of("ProviderA", " ")));
     }
 
-    /**
-     * Test that a null provider id is rejected.
-     */
     @Test
-    void normalisesBankNamesToUpperCase() {
+    void thresholdsCanBeConfigured() {
 
-        ProviderConfig config =
-                new ProviderConfig(
-                        "ProviderA",
-                        Set.of("fnb")
-                );
+        RoutingConfig config = new RoutingConfig();
+        config.setThresholds(
+                Map.of("smallPayment", 2_000.0));
 
-        assertTrue(
-                config.supportedBanks()
-                        .contains("FNB"));
+        assertEquals(
+                2_000.0,
+                config.threshold("smallPayment", 0.0));
+    }
+
+    @Test
+    void invalidThresholdIsRejected() {
+
+        RoutingConfig config = new RoutingConfig();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> config.setThresholds(
+                        Map.of("risk.medium", -1.0)));
     }
 }

@@ -1,3 +1,4 @@
+
 package com.paynest.providers;
 
 import com.paynest.domain.Transaction;
@@ -6,118 +7,94 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.Instant;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PaymentProviderContractTest {
 
-    /**
-     * Test that all providers are available when constructed as available.
-     */
-    @Test
-    void allProvidersAreAvailableWhenConstructedAsAvailable() {
+    private static final Instant TEST_TIMESTAMP =
+            Instant.parse("2026-12-11T10:00:00Z");
 
-        assertTrue(
-                new ProviderA(true)
-                        .isAvailable());
+    private Transaction validTransaction() {
 
-        assertTrue(
-                new ProviderB(true)
-                        .isAvailable());
+        return new Transaction(
+                new BigDecimal("500.00"),
+                "FNB",
+                TEST_TIMESTAMP
+        );
     }
 
-    /**
-     * Test that all providers are unavailable when constructed as unavailable.
-     */
     @Test
-    void allProvidersAreUnavailableWhenConstructedAsUnavailable() {
+    void providersAreAvailableByDefault() {
 
-        assertFalse(
-                new ProviderA(false)
-                        .isAvailable());
-
-        assertFalse(
-                new ProviderB(false)
-                        .isAvailable());
+        assertTrue(new ProviderA().isAvailable());
+        assertTrue(new ProviderB().isAvailable());
     }
 
-    /**
-     * Test that the availability of all providers can be changed after construction.
-     */
     @Test
     void availabilityCanBeChanged() {
 
-        ProviderA providerA =
-                new ProviderA(true);
-
-        ProviderB providerB =
-                new ProviderB(true);
+        ProviderA providerA = new ProviderA();
+        ProviderB providerB = new ProviderB();
 
         providerA.setAvailable(false);
         providerB.setAvailable(false);
 
-        assertFalse(
-                providerA.isAvailable());
-
-        assertFalse(
-                providerB.isAvailable());
+        assertFalse(providerA.isAvailable());
+        assertFalse(providerB.isAvailable());
     }
 
-    /**
-     * Test that all providers process valid transactions when available.
-     */
     @Test
-    void allProvidersProcessValidTransactionsWhenAvailable() {
+    void providersProcessValidTransactionsWhenAvailable() {
 
-        Transaction transaction =
-                new Transaction(
-                        new BigDecimal("500.00"),
-                        "FNB",
-                        Instant.now()
-                );
+        Transaction transaction = validTransaction();
 
-        assertTrue(
-                new ProviderA(true)
-                        .process(transaction));
-
-        assertTrue(
-                new ProviderB(true)
-                        .process(transaction));
+        assertTrue(new ProviderA().process(transaction));
+        assertTrue(new ProviderB().process(transaction));
     }
 
-    /**
-     * Test that all providers fail to process transactions when unavailable.
-     */
     @Test
-    void allProvidersFailProcessingWhenUnavailable() {
+    void providersFailProcessingWhenUnavailable() {
 
-        Transaction transaction =
-                new Transaction(
-                        new BigDecimal("500.00"),
-                        "FNB",
-                        Instant.now()
-                );
+        Transaction transaction = validTransaction();
 
-        assertFalse(
-                new ProviderA(false)
-                        .process(transaction));
+        ProviderA providerA = new ProviderA();
+        ProviderB providerB = new ProviderB();
 
-        assertFalse(
-                new ProviderB(false)
-                        .process(transaction));
+        providerA.setAvailable(false);
+        providerB.setAvailable(false);
+
+        assertFalse(providerA.process(transaction));
+        assertFalse(providerB.process(transaction));
     }
 
-    /**
-     * Test that all providers fail to process transactions with null amounts.
-     */
     @Test
-    void allProvidersFailForNullTransaction() {
+    void providersRejectUnsupportedBanks() {
 
-        assertFalse(
-                new ProviderA(true)
-                        .process(null));
+        Transaction transaction = new Transaction(
+                new BigDecimal("500.00"),
+                "UNKNOWN_BANK",
+                TEST_TIMESTAMP
+        );
 
-        assertFalse(
-                new ProviderB(true)
-                        .process(null));
+        assertFalse(new ProviderA().process(transaction));
+        assertFalse(new ProviderB().process(transaction));
+    }
+
+    @Test
+    void providersFailForNullTransaction() {
+
+        assertFalse(new ProviderA().process(null));
+        assertFalse(new ProviderB().process(null));
+    }
+
+    @Test
+    void bankSupportIgnoresCaseAndSurroundingWhitespace() {
+
+        ProviderA provider = new ProviderA();
+
+        assertTrue(provider.supportsBank(" fnb "));
+        assertTrue(provider.supportsBank("FNB"));
+        assertTrue(provider.supportsBank("Standard Bank"));
     }
 }
