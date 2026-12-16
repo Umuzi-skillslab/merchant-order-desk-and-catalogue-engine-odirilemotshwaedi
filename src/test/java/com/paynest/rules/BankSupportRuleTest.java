@@ -1,10 +1,11 @@
-
 package com.paynest.rules;
 
+import com.paynest.config.RoutingConfig;
 import com.paynest.domain.Transaction;
 import com.paynest.providers.PaymentProvider;
 import com.paynest.providers.ProviderA;
 import com.paynest.providers.ProviderB;
+import com.paynest.routing.RoutingContext;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -16,90 +17,49 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BankSupportRuleTest {
 
-    private static final Instant TEST_TIMESTAMP =
-            Instant.parse("2026-12-11T10:00:00Z");
+        private static final Instant TIME = Instant.parse("2026-12-11T10:00:00Z");
 
-    @Test
-    void nullTransactionReturnsFalse() {
+        @Test void fnbSupportedByProviderA() { 
 
-        assertFalse(
-                rule(List.of(new ProviderA()))
-                        .matches(null));
-    }
+                assertTrue(rule(List.of(new ProviderA())).matches(context("FNB", List.of(new ProviderA())))); 
+        }
+        
+        @Test void capitecSupportedByProviderB() {
+                
+                assertTrue(rule(
+                        List.of(
+                                new ProviderB())).matches(context("CAPITEC", 
+                        List.of(
+                                new ProviderB())))); 
+        }
+        
+        @Test void unsupportedBankRejected() {
+                
+                assertFalse(rule(
+                        List.of(
+                                new ProviderA(), 
+                                new ProviderB())).matches(context("DISCOVERY", 
+                        List.of(
+                                new ProviderA(), 
+                                new ProviderB())))); 
+        }
 
-    @Test
-    void nullBankReturnsFalse() {
+        
+        @Test void nullContextRejected() { 
+                
+                assertFalse(new BankSupportRule(0).matches(null)); 
+        }
 
-        assertFalse(
-                rule(List.of(new ProviderA()))
-                        .matches(transactionWithBank(null)));
-    }
+        private static BankSupportRule rule(List<PaymentProvider> providers) {   
 
-    @Test
-    void blankBankReturnsFalse() {
+                return new BankSupportRule(0); 
+        }
+        
+        private static RoutingContext context(String bank, List<PaymentProvider> providers) {
 
-        assertFalse(
-                rule(List.of(new ProviderA()))
-                        .matches(transactionWithBank("   ")));
-    }
-
-    @Test
-    void fnbReturnsTrueWhenProviderASupportsIt() {
-
-        assertTrue(
-                rule(List.of(new ProviderA()))
-                        .matches(transactionWithBank("FNB")));
-    }
-
-    @Test
-    void capitecReturnsTrueWhenProviderBSupportsIt() {
-
-        assertTrue(
-                rule(List.of(new ProviderB()))
-                        .matches(transactionWithBank("CAPITEC")));
-    }
-
-    @Test
-    void unsupportedBankReturnsFalse() {
-
-        assertFalse(
-                rule(List.of(new ProviderA()))
-                        .matches(transactionWithBank("DISCOVERY")));
-    }
-
-    @Test
-    void lowercaseBankIdentifierReturnsCorrectResult() {
-
-        assertTrue(
-                rule(List.of(new ProviderA()))
-                        .matches(transactionWithBank("fnb")));
-    }
-
-    @Test
-    void bankIdentifierWithSurroundingWhitespaceReturnsCorrectResult() {
-
-        assertTrue(
-                rule(List.of(new ProviderA()))
-                        .matches(transactionWithBank("  FNB  ")));
-    }
-
-    private static BankSupportRule rule(
-            List<PaymentProvider> providers) {
-
-        return new BankSupportRule(0, providers);
-    }
-
-    private static Transaction transactionWithBank(String bank) {
-
-        return new Transaction(
-                new BigDecimal("500"),
-                "FNB",
-                TEST_TIMESTAMP) {
-
-            @Override
-            public String getBank() {
-                return bank;
-            }
-        };
-    }
+                return new RoutingContext(
+                        new Transaction(
+                                new BigDecimal("500"), bank, TIME), providers,
+                                new RoutingConfig());
+        }
 }

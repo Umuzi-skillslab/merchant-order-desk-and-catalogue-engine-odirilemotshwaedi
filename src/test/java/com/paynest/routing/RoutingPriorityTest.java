@@ -71,7 +71,7 @@ class RoutingPriorityTest {
                 return new RoutingRule() {
 
                 @Override
-                public boolean matches(Transaction transaction) {
+                public boolean matches(RoutingContext context) {
 
                         executionOrder.add(name);
                         return false;

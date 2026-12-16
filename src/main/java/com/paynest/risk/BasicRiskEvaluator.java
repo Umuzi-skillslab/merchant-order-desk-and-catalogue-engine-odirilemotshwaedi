@@ -22,29 +22,27 @@ public class BasicRiskEvaluator implements RiskEvaluator {
             new HashMap<>();
 
     public BasicRiskEvaluator() {
+
         this(new RoutingConfig());
     }
 
     public BasicRiskEvaluator(RoutingConfig config) {
 
         if (config == null) {
+            
             throw new IllegalArgumentException(
                     "RoutingConfig is required.");
         }
 
         this.config = config;
 
-        BigDecimal mediumThreshold = BigDecimal.valueOf(
-                config.threshold("risk.medium", 5_000.00));
+        BigDecimal mediumThreshold = config.   threshold("risk.medium", new BigDecimal("5000.00"));
 
-        BigDecimal highThreshold = BigDecimal.valueOf(
-                config.threshold("risk.high", 20_000.00));
+        BigDecimal highThreshold = config.threshold("risk.high", new BigDecimal("20000.00"));
 
-        int highFrequency = (int) config.threshold(
-                "risk.frequency", 5.0);
+        int highFrequency = config.integerThreshold("risk.frequency", 5);
 
-        long windowMinutes = (long) config.threshold(
-                "risk.window.minutes", 10.0);
+        long windowMinutes = config.longThreshold("risk.window.minutes", 10);
 
         this.riskConfig = new RiskConfig(
                 mediumThreshold,
@@ -102,8 +100,7 @@ public class BasicRiskEvaluator implements RiskEvaluator {
 
         int frequency = attempts.size();
 
-        int mediumFrequency = (int) config.threshold(
-                "risk.mediumFrequency", 3.0);
+        int mediumFrequency = config.integerThreshold("risk.mediumFrequency", 3);
 
         int highFrequency = riskConfig.getHighFrequencyThreshold();
 

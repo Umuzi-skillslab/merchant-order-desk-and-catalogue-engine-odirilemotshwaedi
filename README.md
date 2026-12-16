@@ -251,31 +251,37 @@ If no provider supports the bank, no provider is selected and an ineligible fall
 
 ### Routing configuration
 
-Routing behaviour is controlled through `RoutingConfig`.
+Routing behaviour is controlled through `RoutingConfig`. Monetary thresholds are stored as `BigDecimal`; frequency and window settings are represented as decimal configuration values and converted to integer/long values at the risk-evaluation boundary.
+
+The default policy is:
+
+- Small-payment threshold: `R1,000.00` (inclusive).
+- Small-payment preferred provider: `ProviderB`.
+- Standard-payment preferred provider: the first ID in `providerPriority`, which defaults to `ProviderA`.
+- Unlisted registered providers are considered after explicitly configured providers, ordered by provider ID.
 
 Example configuration:
 
 ```java
-config.setProviderPriority(
-    List.of("ProviderB", "ProviderA")
-);
-
+config.setSmallPaymentProviderId("ProviderB");
+config.setProviderPriority(List.of("ProviderA", "ProviderB"));
 config.setThresholds(Map.of(
-    "smallPayment", 1000.0,
-    "risk.medium", 5000.0,
-    "risk.high", 20000.0,
-    "risk.frequency", 5.0
+    "smallPayment", new BigDecimal("1000.00"),
+    "risk.medium", new BigDecimal("5000.00"),
+    "risk.high", new BigDecimal("20000.00"),
+    "risk.mediumFrequency", BigDecimal.valueOf(3),
+    "risk.frequency", BigDecimal.valueOf(5),
+    "risk.window.minutes", BigDecimal.TEN
 ));
 ```
 
-The configuration supports:
-- Provider priority.
-- Small-payment threshold.
-- Medium-risk threshold.
-- High-risk threshold.
-- Transaction-frequency threshold.
+The configuration validates nonblank provider IDs, duplicate provider IDs, nonblank threshold keys, and non-negative decimal threshold values.
 
-Configuration values are validated to prevent invalid provider identifiers, blank threshold keys, and negative or non-finite threshold values.
+### Rule evaluation and routing context
+
+Each routing attempt creates one `RoutingContext` containing the transaction, registered providers and `RoutingConfig`. Every configured rule receives this context through the same `RoutingRule.matches(RoutingContext)` contract. `BankSupportRule`, `AmountRoutingRule` and `FallbackRule` own their predicates; the engine records the boolean returned by each actual `matches()` invocation and uses those results when choosing a provider. The engine does not use concrete-rule `instanceof` checks or independently recalculate the bank-support or fallback-rule predicates.
+
+The rules are sorted by ascending priority. The amount rule establishes the preferred provider before the fallback rule is evaluated. A `BankSupportRule` must be configured: if it is absent, the engine cannot establish bank support and returns no provider rather than inventing a support result. A missing or ineligible preferred provider is treated as unavailable: if `BankSupportRule` approves the bank and `FallbackRule` matches, the first eligible alternative in configured deterministic provider order is selected. Unsupported banks return no provider and never use fallback.
 
 ### Simulated providers
 
@@ -292,116 +298,44 @@ The providers simulate processing decisions. They do not connect to real payment
 
 ## Routing design note: example decision traces
 
-The following traces illustrate the intended routing behaviour. They assume ProviderA is the preferred provider for the examples, ProviderB supports FNB, and the small-payment threshold includes R500.00.
+The examples below use the exact default policy: `smallPaymentProviderId = "ProviderB"`, `providerPriority = ["ProviderA", "ProviderB"]`, and `smallPayment = R1,000.00`. ProviderA supports FNB and Standard Bank; ProviderB supports Capitec, ABSA and FNB. Both providers are available unless a scenario explicitly changes availability.
 
-### Example 1: Successful primary-provider routing
+### Example 1: small payment uses the configured preferred provider
 
-**Transaction details**
-
-- Transaction amount: R500.00
+- Amount: R500.00
 - Bank: FNB
-- ProviderA: Available and supports FNB
-- ProviderB: Available and supports FNB
+- Preferred provider: ProviderB (small-payment policy)
+- ProviderB: registered, available and supports FNB
 
-| Evaluation | Result |
-|---|---|
-| `BankSupportRule` | Passed |
-| `AmountRoutingRule` | Passed |
-| `FallbackRule` | Not required |
-| ProviderA availability | Available |
-| ProviderA bank support | Supported |
-| Selected provider | ProviderA |
-| Fallback used | No |
+Rule results are `BankSupportRule = true (priority = 0)`, `AmountRoutingRule = true (priority = 1)`, and `FallbackRule = false (priority = 2)`. ProviderB is selected and `fallbackUsed` is false.
 
-**Outcome:** ProviderA is selected because it is available and supports the transaction's bank. No fallback is necessary.
+### Example 2: standard payment falls back when the preferred provider is unavailable
 
-### Example 2: Fallback-provider routing
-
-**Transaction details**
-
-- Transaction amount: R500.00
+- Amount: R2,500.00
 - Bank: FNB
-- ProviderA: Unavailable
-- ProviderB: Available and supports FNB
+- Preferred provider: ProviderA (standard-payment policy)
+- ProviderA: registered and supports FNB, but unavailable
+- ProviderB: available and supports FNB
 
-| Evaluation | Result |
-|---|---|
-| `BankSupportRule` | Passed |
-| `AmountRoutingRule` | Passed |
-| `FallbackRule` | Passed |
-| ProviderA availability | Unavailable |
-| ProviderB availability | Available |
-| ProviderB bank support | Supported |
-| Selected provider | ProviderB |
-| Fallback used | Yes |
+Rule results are `BankSupportRule = true (priority = 0)`, `AmountRoutingRule = false (priority = 1)`, and `FallbackRule = true (priority = 2)`. ProviderB is selected and `fallbackUsed` is true.
 
-**Outcome:** ProviderA cannot process the transaction because it is unavailable. ProviderB is selected as an eligible alternative.
-
-### Unsupported-bank protection
-
-When no configured provider supports a transaction's bank, the routing engine does not select a provider or attempt an ineligible fallback.
-
-This prevents a transaction from being routed to a provider that cannot support the customer's bank.
+A missing preferred provider follows the same fallback policy: it is treated as ineligible, and an available registered alternative that supports the bank may be selected. If no provider supports the bank, the decision has no selected provider and `fallbackUsed = false`.
 
 ## Evidence of auditability
 
-PayNest uses `RouteDecision` to preserve information about the routing process.
+`RouteDecision` retains the reason, ordered rule evaluations, provider checks and fallback outcome. `DecisionLogger` emits one identifiable line per decision so related details remain together when processing many attempts. The following records were captured by running the implementation and calling `new DecisionLogger().log(decision)` with the scenarios above.
 
-The decision information is intended to explain:
-- Which routing rules were evaluated.
-- The result of each rule evaluation.
-- Which providers were checked.
-- Provider availability and bank-support results.
-- Whether fallback was attempted.
-- Whether fallback was successful.
-- Which provider was selected.
-
-### Illustrative audit output
-
-The following examples show the type of information an audit record should communicate. They are illustrative structured strings, not guaranteed verbatim application logs.
-
-**Successful primary-provider routing**
+**Captured output: R500.00 FNB, ProviderB preferred**
 
 ```text
-Transaction: TXN-001
-Amount: R500.00
-Bank: FNB
-
-Rule evaluations:
-  BankSupportRule=true
-  AmountRoutingRule=true
-  FallbackRule=false
-
-Provider checks:
-  ProviderA: available=true, supportsBank=true
-
-Selected provider: ProviderA
-Fallback attempted: false
-Fallback used: false
+[RouteDecision] provider = ProviderB fallbackUsed = false reason = "Selected ProviderB as the configured preferred small-payment provider." audit = "transaction.amount = 500;transaction.bank = FNB;BankSupportRule = true (priority = 0);AmountRoutingRule = true (priority = 1);FallbackRule = false (priority = 2);preferredProvider = ProviderB;preferredProvider.registered = true;ProviderA.supportsBank = true;ProviderA.available = true;ProviderB.supportsBank = true;ProviderB.available = true;fallback.attempted = false;fallback.succeeded = false"
 ```
 
-**Successful fallback routing**
+**Captured output: R2,500.00 FNB, ProviderA unavailable**
 
 ```text
-Transaction: TXN-002
-Amount: R500.00
-Bank: FNB
-
-Rule evaluations:
-  BankSupportRule=true
-  AmountRoutingRule=true
-  FallbackRule=true
-
-Provider checks:
-  ProviderA: available=false, supportsBank=true
-  ProviderB: available=true, supportsBank=true
-
-Selected provider: ProviderB
-Fallback attempted: true
-Fallback used: true
+[RouteDecision] provider = ProviderB fallbackUsed = true reason = "Fallback engaged because preferred provider 'ProviderA' is not eligible; selected eligible alternative 'ProviderB'." audit = "transaction.amount = 2500;transaction.bank = FNB;BankSupportRule = true (priority = 0);AmountRoutingRule = false (priority = 1);FallbackRule = true (priority = 2);preferredProvider = ProviderA;preferredProvider.registered = true;ProviderA.supportsBank = true;ProviderA.available = false;ProviderB.supportsBank = true;ProviderB.available = true;fallback.attempted = true;fallback.provider = ProviderB;fallback.succeeded = true"
 ```
-
-The actual audit output should be taken from the application's `RouteDecision` or `DecisionLogger` implementation when demonstrating execution.
 
 ## Transaction risk evaluation
 
@@ -423,7 +357,9 @@ Risk evaluation uses configurable thresholds:
 |---|---:|---|
 | `risk.medium` | 5,000.00 | Medium-risk amount threshold |
 | `risk.high` | 20,000.00 | High-risk amount threshold |
-| `risk.frequency` | 5.0 | Transaction-frequency threshold |
+| `risk.mediumFrequency` | 3 | Medium-risk frequency threshold |
+| `risk.frequency` | 5 | High-risk frequency threshold |
+| `risk.window.minutes` | 10 | Per-bank history window in minutes |
 
 The risk evaluator considers transaction amounts and recent transaction frequency when assigning a risk level.
 
@@ -445,8 +381,11 @@ Tests cover areas such as:
 - Routing rule evaluation.
 - Routing priority and equal-priority ordering.
 - Successful provider selection.
-- Fallback routing.
+- Fallback routing, including a missing configured preferred provider.
 - Unsupported-bank handling.
+- Threshold changes that alter the selected provider.
+- Verification that the engine uses the actual `BankSupportRule.matches()` and `FallbackRule.matches()` results.
+- Single-record decision logging.
 - Transaction risk evaluation.
 
 Run the full test suite with:

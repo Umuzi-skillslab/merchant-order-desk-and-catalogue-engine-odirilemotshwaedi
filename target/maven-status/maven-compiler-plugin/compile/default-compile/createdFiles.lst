@@ -21,6 +21,7 @@ com\paynest\payment\EftPayment.class
 com\paynest\routing\RouteDecision.class
 com\paynest\domain\OrderItem.class
 com\paynest\payment\WalletPayment.class
+com\paynest\routing\RoutingContext.class
 com\paynest\rules\BankSupportRule.class
 com\paynest\domain\Order.class
 com\paynest\helperMethod\CurrencyFormatter.class
@@ -31,5 +32,6 @@ com\paynest\payment\PayPalPayment.class
 com\paynest\rules\RoutingRule.class
 com\paynest\routing\DefaultRoutingEngine.class
 com\paynest\providers\BasePaymentProvider.class
+com\paynest\rules\RoutingRuleType.class
 com\paynest\risk\RiskConfig.class
 com\paynest\rules\FallbackRule.class

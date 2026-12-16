@@ -20,169 +20,322 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RoutingDemonstrationTest {
 
-    private static final Instant TIME =
-            Instant.parse("2026-12-11T10:00:00Z");
+        private static final Instant TIME =
+                Instant.parse("2026-12-11T10:00:00Z");
 
-    @Test
-    void lowAmountPrefersConfiguredSmallPaymentProvider() {
+        @Test
+        void lowAmountPrefersConfiguredSmallPaymentProvider() {
 
-        RoutingConfig config = new RoutingConfig();
+                RoutingConfig config = new RoutingConfig();
 
-        RoutingEngine engine = engine(
-                List.of(new ProviderA(), new ProviderB()),
-                config);
+                RoutingEngine engine = engine(
+                        List.of(new ProviderA(), new ProviderB()),
+                        config);
 
-        RouteDecision decision =
-                engine.route(transaction("500", "FNB"));
+                RouteDecision decision =
+                        engine.route(transaction("500", "FNB"));
 
-        assertEquals(
-                "ProviderB",
-                decision.getSelectedProvider().getProviderId());
+                assertEquals(
+                        "ProviderB",
+                        decision.getSelectedProvider().getProviderId());
 
-        assertFalse(decision.isFallbackUsed());
+                assertFalse(decision.isFallbackUsed());
 
-        assertTrue(decision.getAppliedRules().contains(
-                "AmountRoutingRule = true (priority = 1)"));
+                assertTrue(decision.getAppliedRules().contains(
+                        "AmountRoutingRule = true (priority = 1)"));
 
-        assertTrue(decision.getAppliedRules().contains(
-                "Fallback attempted = false"));
+                assertTrue(decision.getAppliedRules().contains(
+                        "fallback.attempted = false"));
 
-        assertTrue(decision.getAppliedRules().contains(
-                "Fallback succeeded = false"));
-    }
+                assertTrue(decision.getAppliedRules().contains(
+                        "fallback.succeeded = false"));
+        }
 
-    @Test
-    void standardAmountUsesConfiguredProviderPriority() {
+        @Test
+        void standardAmountUsesConfiguredProviderPriority() {
 
-        RoutingEngine engine = engine(
-                List.of(new ProviderB(), new ProviderA()),
-                new RoutingConfig());
+                RoutingEngine engine = engine(
+                        List.of(new ProviderB(), new ProviderA()),
+                        new RoutingConfig());
 
-        RouteDecision decision =
-                engine.route(transaction("2500", "FNB"));
+                RouteDecision decision =
+                        engine.route(transaction("2500", "FNB"));
 
-        assertEquals(
-                "ProviderA",
-                decision.getSelectedProvider().getProviderId());
+                assertEquals(
+                        "ProviderA",
+                        decision.getSelectedProvider().getProviderId());
 
-        assertFalse(decision.isFallbackUsed());
-    }
+                assertFalse(decision.isFallbackUsed());
+        }
 
-    @Test
-    void unsupportedBankReturnsNoProviderAndDoesNotAttemptFallback() {
+        @Test
+        void unsupportedBankReturnsNoProviderAndDoesNotAttemptFallback() {
 
-        RoutingEngine engine = engine(
-                List.of(new ProviderA(), new ProviderB()),
-                new RoutingConfig());
+                RoutingEngine engine = engine(
+                        List.of(new ProviderA(), new ProviderB()),
+                        new RoutingConfig());
 
-        RouteDecision decision =
-                engine.route(transaction("500", "UNKNOWN BANK"));
+                RouteDecision decision =
+                        engine.route(transaction("500", "UNKNOWN BANK"));
 
-        assertNull(decision.getSelectedProvider());
-        assertFalse(decision.isFallbackUsed());
+                assertNull(decision.getSelectedProvider());
+                assertFalse(decision.isFallbackUsed());
 
-        assertTrue(decision.getReason().contains("UNKNOWN BANK"));
+                assertTrue(decision.getReason().contains("UNKNOWN BANK"));
 
-        assertFalse(decision.getAppliedRules().contains(
-                "Fallback attempted=true"));
-    }
+                assertFalse(decision.getAppliedRules().contains(
+                        "Fallback attempted = true"));
+        }
 
-    @Test
-    void unavailablePrimaryUsesAvailableFallbackProvider() {
+        @Test
+        void unavailablePrimaryUsesAvailableFallbackProvider() {
 
-        ProviderA providerA = new ProviderA();
-        ProviderB providerB = new ProviderB();
+                ProviderA providerA = new ProviderA();
+                ProviderB providerB = new ProviderB();
 
-        providerA.setAvailable(false);
+                providerA.setAvailable(false);
 
-        RoutingEngine engine = engine(
-                List.of(providerA, providerB),
-                new RoutingConfig());
+                RoutingEngine engine = engine(
+                        List.of(providerA, providerB),
+                        new RoutingConfig());
 
-        // Standard payment: ProviderA is the preferred rail.
-        RouteDecision decision =
-                engine.route(transaction("2500", "FNB"));
+                // Standard payment: ProviderA is the preferred rail.
+                RouteDecision decision =
+                        engine.route(transaction("2500", "FNB"));
 
-        assertEquals(
-                "ProviderB",
-                decision.getSelectedProvider().getProviderId());
+                assertEquals(
+                        "ProviderB",
+                        decision.getSelectedProvider().getProviderId());
 
-        assertTrue(decision.isFallbackUsed());
+                assertTrue(decision.isFallbackUsed());
 
-        assertTrue(decision.getAppliedRules().contains(
-                "Fallback attempted = true"));
+                assertTrue(decision.getAppliedRules().contains(
+                        "fallback.attempted = true"));
 
-        assertTrue(decision.getAppliedRules().contains(
-                "Fallback succeeded = true"));
-    }
+                assertTrue(decision.getAppliedRules().contains(
+                        "fallback.succeeded = true"));
+        }
 
-    @Test
-    void fallbackAttemptIsRecordedWhenAllProvidersAreUnavailable() {
+        @Test
+        void fallbackAttemptIsRecordedWhenAllProvidersAreUnavailable() {
 
-        ProviderA providerA = new ProviderA();
-        ProviderB providerB = new ProviderB();
+                ProviderA providerA = new ProviderA();
+                ProviderB providerB = new ProviderB();
 
-        providerA.setAvailable(false);
-        providerB.setAvailable(false);
+                providerA.setAvailable(false);
+                providerB.setAvailable(false);
 
-        RoutingEngine engine = engine(
-                List.of(providerA, providerB),
-                new RoutingConfig());
+                RoutingEngine engine = engine(
+                        List.of(providerA, providerB),
+                        new RoutingConfig());
 
-        RouteDecision decision =
-                engine.route(transaction("2500", "FNB"));
+                RouteDecision decision =
+                        engine.route(transaction("2500", "FNB"));
 
-        assertNull(decision.getSelectedProvider());
-        assertFalse(decision.isFallbackUsed());
+                assertNull(decision.getSelectedProvider());
+                assertFalse(decision.isFallbackUsed());
 
-        assertTrue(decision.getAppliedRules().contains(
-                "Fallback attempted = true"));
+                assertTrue(decision.getAppliedRules().contains(
+                        "fallback.attempted = true"));
 
-        assertTrue(decision.getAppliedRules().contains(
-                "Fallback succeeded = false"));
-    }
+                assertTrue(decision.getAppliedRules().contains(
+                        "fallback.succeeded = false"));
+        }
 
-    @Test
-    void unsupportedPreferredProviderTriggersFallback() {
+        @Test
+        void unsupportedPreferredProviderTriggersFallback() {
 
-        RoutingEngine engine = engine(
-                List.of(new ProviderA(), new ProviderB()),
-                new RoutingConfig());
+                RoutingEngine engine = engine(
+                        List.of(new ProviderA(), new ProviderB()),
+                        new RoutingConfig());
 
-        // ProviderB is preferred for small payments but does not
-        // support Standard Bank. ProviderA does.
-        RouteDecision decision =
-                engine.route(transaction("500", "STANDARD BANK"));
+                // ProviderB is preferred for small payments but does not
+                // support Standard Bank. ProviderA does.
+                RouteDecision decision =
+                        engine.route(transaction("500", "STANDARD BANK"));
 
-        assertEquals(
-                "ProviderA",
-                decision.getSelectedProvider().getProviderId());
+                assertEquals(
+                        "ProviderA",
+                        decision.getSelectedProvider().getProviderId());
 
-        assertTrue(decision.isFallbackUsed());
+                assertTrue(decision.isFallbackUsed());
 
-        assertTrue(decision.getReason().contains("fallback"));
-    }
+                assertTrue(decision.getReason().contains("Fallback"));
+        }
 
-    private static RoutingEngine engine(
-            List<PaymentProvider> providers,
-            RoutingConfig config) {
+        @Test
+        void everyConfiguredRuleIsEvaluatedOnceAndItsExactResultIsAudited() {
+                java.util.concurrent.atomic.AtomicInteger bankCalls =
+                        new java.util.concurrent.atomic.AtomicInteger();
+                java.util.concurrent.atomic.AtomicInteger amountCalls =
+                        new java.util.concurrent.atomic.AtomicInteger();
+                java.util.concurrent.atomic.AtomicInteger fallbackCalls =
+                        new java.util.concurrent.atomic.AtomicInteger();
 
-        return new DefaultRoutingEngine(
-                List.of(
-                        new BankSupportRule(0),
-                        new AmountRoutingRule(1, config),
-                        new FallbackRule(2)),
-                providers,
-                config);
-    }
+                BankSupportRule bankRule = new BankSupportRule(0) {
+                @Override
+                public boolean matches(RoutingContext context) {
+                        bankCalls.incrementAndGet();
+                        return true;
+                }
+                };
+                AmountRoutingRule amountRule = new AmountRoutingRule(1) {
+                @Override
+                public boolean matches(RoutingContext context) {
+                        amountCalls.incrementAndGet();
+                        return false;
+                }
+                };
+                FallbackRule fallbackRule = new FallbackRule(2) {
+                @Override
+                public boolean matches(RoutingContext context) {
+                        fallbackCalls.incrementAndGet();
+                        return false;
+                }
+                };
 
-    private static Transaction transaction(
-            String amount,
-            String bank) {
+                RoutingEngine engine = new DefaultRoutingEngine(
+                        List.of(bankRule, amountRule, fallbackRule),
+                        List.of(new ProviderA(), new ProviderB()),
+                        new RoutingConfig());
 
-        return new Transaction(
-                new BigDecimal(amount),
-                bank,
-                TIME);
-    }
+                RouteDecision decision = engine.route(transaction("2500", "FNB"));
+
+                assertEquals(1, bankCalls.get());
+                assertEquals(1, amountCalls.get());
+                assertEquals(1, fallbackCalls.get());
+                assertEquals("ProviderA", decision.getSelectedProvider().getProviderId());
+                assertTrue(decision.getAppliedRules().contains("BankSupportRule = true (priority = 0)"));
+                assertTrue(decision.getAppliedRules().contains("AmountRoutingRule = false (priority = 1)"));
+                assertTrue(decision.getAppliedRules().contains("FallbackRule = false (priority = 2)"));
+        }
+
+        @Test
+        void missingBankSupportRuleDoesNotLetEngineInventABankSupportResult() {
+                RoutingEngine engine = new DefaultRoutingEngine(
+                        List.of(new AmountRoutingRule(1), new FallbackRule(2)),
+                        List.of(new ProviderA(), new ProviderB()),
+                        new RoutingConfig());
+
+                RouteDecision decision = engine.route(transaction("500", "FNB"));
+
+                assertNull(decision.getSelectedProvider());
+                assertFalse(decision.isFallbackUsed());
+                assertTrue(decision.getReason().contains("No BankSupportRule was configured"));
+        }
+
+        @Test
+        void engineUsesBankSupportRulePredicateResult() {
+
+                BankSupportRule rejectingRule = new BankSupportRule(0) {
+
+                        @Override
+                        public boolean matches(RoutingContext context) {
+
+                                return false;
+                        }
+
+                        @Override
+                        public String ruleName() { 
+                                
+                                return "BankSupportRule";
+                        }
+                };
+                
+                RoutingEngine engine = new DefaultRoutingEngine(
+                        List.of(rejectingRule, new AmountRoutingRule(1), new FallbackRule(2)),
+                        List.of(new ProviderA(), new ProviderB()), new RoutingConfig());
+
+                RouteDecision decision = engine.route(transaction("500", "FNB"));
+
+                assertNull(decision.getSelectedProvider());
+                assertFalse(decision.isFallbackUsed());
+                assertTrue(decision.getAppliedRules().contains("BankSupportRule = false (priority = 0)"));
+        }
+
+        @Test
+        void engineUsesFallbackRulePredicateResult() {
+
+                ProviderA providerA = new ProviderA();
+                providerA.setAvailable(false);
+                FallbackRule rejectingRule = new FallbackRule(2) {
+                @Override
+                public boolean matches(RoutingContext context) {
+                        return false;
+                }
+                @Override
+                public String ruleName() { return "FallbackRule"; }
+                };
+                RoutingEngine engine = new DefaultRoutingEngine(
+                        List.of(new BankSupportRule(0), new AmountRoutingRule(1), rejectingRule),
+                        List.of(providerA, new ProviderB()), new RoutingConfig());
+
+                RouteDecision decision = engine.route(transaction("2500", "FNB"));
+
+                assertNull(decision.getSelectedProvider());
+                assertFalse(decision.isFallbackUsed());
+                assertTrue(decision.getAppliedRules().contains("FallbackRule = false (priority = 2)"));
+                assertTrue(decision.getReason().contains("Fallback could not select"));
+        }
+
+        @Test
+        void missingPreferredProviderUsesEligibleFallback() {
+
+                RoutingConfig config = new RoutingConfig();
+                config.setProviderPriority(List.of("ProviderMissing", "ProviderB"));
+
+                RoutingEngine engine = engine(List.of(new ProviderB()), config);
+                RouteDecision decision = engine.route(transaction("2500", "FNB"));
+
+                assertEquals("ProviderB", decision.getSelectedProvider().getProviderId());
+                assertTrue(decision.isFallbackUsed());
+                assertTrue(decision.getReason().contains("not registered"));
+                assertTrue(decision.getReason().contains("ProviderB"));
+                assertTrue(decision.getAppliedRules().contains("FallbackRule = true (priority = 2)"));
+        }
+
+        @Test
+        void changingSmallPaymentThresholdChangesSelectedProvider() {
+
+                RoutingConfig config = new RoutingConfig();
+                config.setThresholds(java.util.Map.of(
+                        "smallPayment", new BigDecimal("1000.00")));
+                RoutingEngine defaultPolicy = engine(
+                        List.of(new ProviderA(), new ProviderB()), config);
+                RouteDecision standardDecision = defaultPolicy.route(transaction("1500", "FNB"));
+                assertEquals("ProviderA", standardDecision.getSelectedProvider().getProviderId());
+
+                config.setThresholds(java.util.Map.of(
+                        "smallPayment", new BigDecimal("2000.00")));
+                RoutingEngine changedPolicy = engine(
+                        List.of(new ProviderA(), new ProviderB()), config);
+                RouteDecision smallDecision = changedPolicy.route(transaction("1500", "FNB"));
+                assertEquals("ProviderB", smallDecision.getSelectedProvider().getProviderId());
+                assertFalse(smallDecision.isFallbackUsed());
+                assertTrue(smallDecision.getAppliedRules().contains("AmountRoutingRule = true (priority = 1)"));
+                assertTrue(smallDecision.getReason().contains("small-payment"));
+        }
+
+        private static RoutingEngine engine(
+                List<PaymentProvider> providers,
+                RoutingConfig config) {
+
+                return new DefaultRoutingEngine(
+                        List.of(
+                                new BankSupportRule(0),
+                                new AmountRoutingRule(1),
+                                new FallbackRule(2)),
+                        providers,
+                        config);
+        }
+
+        private static Transaction transaction(
+                String amount,
+                String bank) {
+
+                return new Transaction(
+                        new BigDecimal(amount),
+                        bank,
+                        TIME);
+        }
 }

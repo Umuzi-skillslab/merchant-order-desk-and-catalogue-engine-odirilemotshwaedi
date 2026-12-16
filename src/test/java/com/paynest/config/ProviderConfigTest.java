@@ -2,6 +2,7 @@ package com.paynest.config;
 
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -10,49 +11,49 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ProviderConfigTest {
 
-    @Test
-    void providerPriorityCanBeConfigured() {
+        @Test
+        void providerPriorityCanBeConfigured() {
 
-        RoutingConfig config = new RoutingConfig();
-        config.setProviderPriority(
-                List.of("ProviderB", "ProviderA"));
+                RoutingConfig config = new RoutingConfig();
+                config.setProviderPriority(
+                        List.of("ProviderB", "ProviderA"));
 
-        assertEquals(
-                List.of("ProviderB", "ProviderA"),
-                config.getProviderPriority());
-    }
+                assertEquals(
+                        List.of("ProviderB", "ProviderA"),
+                        config.getProviderPriority());
+        }
 
-    @Test
-    void blankProviderPriorityIsRejected() {
+        @Test
+        void blankProviderPriorityIsRejected() {
 
-        RoutingConfig config = new RoutingConfig();
+                RoutingConfig config = new RoutingConfig();
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> config.setProviderPriority(
-                        List.of("ProviderA", " ")));
-    }
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> config.setProviderPriority(
+                                List.of("ProviderA", " ")));
+        }
 
-    @Test
-    void thresholdsCanBeConfigured() {
+        @Test
+        void thresholdsCanBeConfigured() {
 
-        RoutingConfig config = new RoutingConfig();
-        config.setThresholds(
-                Map.of("smallPayment", 2_000.0));
+                RoutingConfig config = new RoutingConfig();
+                config.setThresholds(
+                        Map.of("smallPayment", new BigDecimal("2000.00")));
 
-        assertEquals(
-                2_000.0,
-                config.threshold("smallPayment", 0.0));
-    }
+                assertEquals(
+                        new BigDecimal("2000.00"),
+                        config.threshold("smallPayment", BigDecimal.ZERO));
+        }
 
-    @Test
-    void invalidThresholdIsRejected() {
+        @Test
+        void invalidThresholdIsRejected() {
 
-        RoutingConfig config = new RoutingConfig();
+                RoutingConfig config = new RoutingConfig();
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> config.setThresholds(
-                        Map.of("risk.medium", -1.0)));
-    }
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> config.setThresholds(
+                                Map.of("risk.medium", new BigDecimal("-1.00"))));
+        }
 }

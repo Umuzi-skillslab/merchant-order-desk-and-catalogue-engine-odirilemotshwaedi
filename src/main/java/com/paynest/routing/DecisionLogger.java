@@ -1,24 +1,33 @@
-
 package com.paynest.routing;
 
+import java.util.stream.Collectors;
+
+/** Emits one compact, identifiable log record per routing decision. */
 public class DecisionLogger {
 
         public void log(RouteDecision decision) {
-
+                
                 if (decision == null) {
+
                         throw new IllegalArgumentException("Route decision is required.");
                 }
 
                 String providerId = decision.getSelectedProvider() == null
-                        ? "NONE"
-                        : decision.getSelectedProvider().getProviderId();
+                        ? "NONE" : decision.getSelectedProvider().getProviderId();
 
-                System.out.println("[RouteDecision]");
-                System.out.println("reason=" + decision.getReason());
-                System.out.println("provider=" + providerId);
-                System.out.println("fallbackUsed=" + decision.isFallbackUsed());
+                String rules = decision.getAppliedRules().stream()
+                        .map(value -> value
+                        .replace("\\", "\\\\")
+                        .replace("\"", "\\\""))
+                        .collect(Collectors.joining(";"));
 
-                decision.getAppliedRules().forEach(
-                        item -> System.out.println("audit: " + item));
+                String reason = decision.getReason()
+                        .replace("\\", "\\\\")
+                        .replace("\"", "\\\"");
+
+                System.out.println("[RouteDecision] provider = " + providerId
+                        + " fallbackUsed = " + decision.isFallbackUsed()
+                        + " reason = \"" + reason + "\""
+                        + " audit = \"" + rules + "\"");
         }
 }

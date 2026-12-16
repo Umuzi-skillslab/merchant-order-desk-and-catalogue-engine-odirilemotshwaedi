@@ -1,6 +1,6 @@
 package com.paynest.rules;
 
-import com.paynest.domain.Transaction;
+import com.paynest.routing.RoutingContext;
 
 public interface RoutingRule {
 
@@ -8,7 +8,7 @@ public interface RoutingRule {
      * @param transaction the transaction being routed
      * @return true if this rule applies to the transaction
      */
-    boolean matches(Transaction transaction);
+    boolean matches(RoutingContext routingContext);
 
     /**
      * Lower numbers typically mean higher priority (students define policy).
@@ -22,6 +22,14 @@ public interface RoutingRule {
      */
     default String ruleName() {
 
-         return getClass().getSimpleName(); 
+        Class<?> ruleClass = getClass();
+        while (ruleClass.isAnonymousClass()) {
+            ruleClass = ruleClass.getSuperclass();
+        }
+        return ruleClass.getSimpleName();
+    }
+
+    default RoutingRuleType ruleType() {
+        return RoutingRuleType.GENERAL;
     }
 }

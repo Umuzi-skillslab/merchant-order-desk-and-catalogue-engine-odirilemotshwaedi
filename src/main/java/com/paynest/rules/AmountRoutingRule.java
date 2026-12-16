@@ -1,35 +1,24 @@
 package com.paynest.rules;
 
-import java.math.BigDecimal;
+import com.paynest.routing.RoutingContext;
 
-import com.paynest.config.RoutingConfig;
-import com.paynest.domain.Transaction;
-
-/** Matches small-value transactions so the configured first rail is preferred. */
+/** Matches transactions at or below the configured small-payment threshold. */
 public class AmountRoutingRule extends AbstractRoutingRule {
 
-    private final RoutingConfig routingConfig;
-
-    public AmountRoutingRule(int priority) { 
-
-        this(priority, new RoutingConfig()); 
+    public AmountRoutingRule(int priority) {
+        super(priority);
     }
 
-    public AmountRoutingRule(int priority, RoutingConfig config) { 
-        
-        super(priority); 
-        
-        if (config == null) {
-            throw new IllegalArgumentException("RoutingConfig is required.");
-        }
+    @Override
+    public boolean matches(RoutingContext context) {
 
-        this.routingConfig = config; 
+        return context != null 
+            && context.transaction().getAmount()
+                .compareTo(context.config().threshold("smallPayment", new java.math.BigDecimal("1000.00"))) <= 0;
     }
 
-    @Override public boolean matches(Transaction transaction) {
-        
-        return transaction != null
-                && transaction.getAmount().compareTo(
-                        BigDecimal.valueOf(routingConfig.threshold("smallPayment", 1_000.00))) <= 0;
+    @Override
+    public RoutingRuleType ruleType() {
+        return RoutingRuleType.AMOUNT;
     }
 }

@@ -14,6 +14,7 @@ C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-a
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\main\java\com\paynest\payment\PaymentMethod.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\main\java\com\paynest\providers\ProviderA.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\main\java\com\paynest\rules\AbstractRoutingRule.java
+C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\main\java\com\paynest\routing\RoutingContext.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\main\java\com\paynest\rules\BankSupportRule.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\main\java\com\paynest\rules\AmountRoutingRule.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\main\java\com\paynest\app\PayNestApplication.java
@@ -28,6 +29,7 @@ C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-a
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\main\java\com\paynest\payment\EftPayment.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\main\java\com\paynest\rules\RoutingRule.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\main\java\com\paynest\domain\ReceiptPrinter.java
+C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\main\java\com\paynest\rules\RoutingRuleType.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\main\java\com\paynest\risk\RiskEvaluator.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\main\java\com\paynest\payment\CardPayment.java
 C:\Users\Odirile Motshwaedi\Programming\Capstone\Capstone4\merchant-order-desk-and-catalogue-engine-odirilemotshwaedi\src\main\java\com\paynest\risk\RiskConfig.java

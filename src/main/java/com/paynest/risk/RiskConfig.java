@@ -23,14 +23,20 @@ public final class RiskConfig {
                 || highRiskThreshold == null
                 || mediumRiskThreshold.compareTo(BigDecimal.ZERO) < 0
                 || highRiskThreshold.compareTo(mediumRiskThreshold) < 0) {
+
             throw new IllegalArgumentException(
                     "Risk thresholds must be ordered and non-negative.");
         }
         if (highFrequencyThreshold < 1) {
+
             throw new IllegalArgumentException(
                     "High-frequency threshold must be positive.");
         }
-        if (historyWindow == null || historyWindow.isNegative() || historyWindow.isZero()) {
+
+        if (historyWindow == null 
+            || historyWindow.isNegative() 
+            || historyWindow.isZero()) {
+
             throw new IllegalArgumentException(
                     "History window must be positive.");
         }
@@ -42,18 +48,22 @@ public final class RiskConfig {
     }
 
     public BigDecimal getMediumRiskThreshold() {
+
         return mediumRiskThreshold;
     }
 
     public BigDecimal getHighRiskThreshold() {
+
         return highRiskThreshold;
     }
 
     public int getHighFrequencyThreshold() {
+
         return highFrequencyThreshold;
     }
 
     public Duration getHistoryWindow() {
+        
         return historyWindow;
     }
 }
