@@ -2,6 +2,7 @@ com\paynest\routing\RoutingPriorityTest$1.class
 com\paynest\providers\PaymentProviderContractTest.class
 com\paynest\payment\FailedPaymentMethod.class
 com\paynest\service\PaymentMethodTest.class
+com\paynest\routing\RoutingDemonstrationTest$TestProvider.class
 com\paynest\routing\RoutingDemonstrationTest$2.class
 com\paynest\rules\BankSupportRuleTest.class
 com\paynest\routing\RoutingPriorityTest.class

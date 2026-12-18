@@ -10,17 +10,20 @@ The project uses **Java 21** and **Maven**. Its object-oriented architecture sep
 ## Features
 
 ### Product catalogue
+
 - Add and manage products.
-- Retrieve products using their IDs or names.
+- Retrieve products using their IDs or exact names.
 - Maintain product information and prices.
 
 ### Order management
+
 - Create customer orders.
-- Validate product availability and order quantities.
+- Validate order items and positive quantities.
 - Calculate order totals.
 - Use `BigDecimal` for monetary calculations to avoid floating-point precision problems.
 
 ### Payment simulation
+
 - Supports simulated payment methods:
   - Card
   - EFT
@@ -31,6 +34,7 @@ The project uses **Java 21** and **Maven**. Its object-oriented architecture sep
 - Formats monetary values using the South African Rand (ZAR).
 
 ### Intelligent payment routing
+
 - Simulates two upstream payment providers: ProviderA and ProviderB.
 - Evaluates routing rules according to priority.
 - Supports configurable provider priority and payment thresholds.
@@ -40,10 +44,16 @@ The project uses **Java 21** and **Maven**. Its object-oriented architecture sep
 - Records routing evaluations and provider-selection decisions.
 
 ### Transaction risk evaluation
+
 - Assigns a first-pass risk level to transactions.
 - Supports LOW, MEDIUM, and HIGH risk classifications.
 - Uses configurable risk thresholds.
 - Evaluates transaction amount and recent transaction frequency.
+- Counts only attempts inside the configured history window whose timestamps are at or before the transaction being evaluated. Out-of-order evaluations therefore cannot score an earlier transaction using future activity; later events remain available for subsequent later-dated evaluations.
+
+### Routing audit identifiers
+
+Each routing decision receives a unique decision identifier. Its audit record includes both that identifier and the transaction's event timestamp, alongside rule results, provider checks and fallback outcomes. The decision logger prints the identifier and transaction timestamp so similar attempts can be distinguished during review and replay.
 
 ## Technologies
 
@@ -167,76 +177,118 @@ The example checkout uses the simulated PayPal payment method.
 
 > The main application demonstrates the commerce and checkout workflow. The routing and risk modules are separate components and are exercised through their respective tests or demonstrations.
 
-## Payment routing design
+# Payment routing design
 
-### Overview
+## Overview
 
 PayNest uses a configurable routing engine to select an appropriate payment provider for a transaction.
 
 The routing engine evaluates routing rules and checks provider eligibility before selecting a provider. This avoids relying on manual provider selection for individual transactions.
 
 The routing implementation separates:
+
 - Routing configuration.
 - Routing rules.
 - Routing engine.
 - Payment providers.
 - Routing decisions and audit information.
 
-### Routing rules and priority
+## Routing rules and priority
 
 Rules are evaluated in ascending priority order. A lower priority number means the rule is evaluated earlier. When rules have equal priority, their insertion order is preserved by stable sorting.
 
 | Priority | Rule | Responsibility |
 |---:|---|---|
-| 0 | `BankSupportRule` | Determines whether at least one configured provider supports the transaction's bank. |
+| 0 | `BankSupportRule` | Determines whether at least one registered provider supports the transaction's bank. |
 | 1 | `AmountRoutingRule` | Determines whether the transaction qualifies for the configured small-payment route. |
 | 2 | `FallbackRule` | Determines whether an eligible alternative provider can be selected when the preferred provider cannot process the transaction. |
+
+### Routing Rule Ordering and Dependencies
+
+Routing rules are evaluated in ascending priority order, meaning rules with lower priority numbers execute first.
+
+The default routing policy uses the following order:
+
+| Priority | Rule | Responsibility |
+|---:|---|---|
+| 0 | `BankSupportRule` | Checks whether the provider supports the transaction's bank. |
+| 1 | `AmountRoutingRule` | Determines the preferred provider based on the transaction amount. |
+| 2 | `FallbackRule` | Determines whether an eligible alternative provider can be selected. |
+
+The routing engine validates rule dependencies when it is constructed.
+
+`FallbackRule` depends on the results of both `BankSupportRule` and `AmountRoutingRule`. Therefore, when a fallback rule is configured:
+
+- At least one `BANK_SUPPORT` rule must be present.
+- At least one `AMOUNT` rule must be present.
+- Every `BANK_SUPPORT` rule must have a strictly lower priority number than every `FALLBACK` rule.
+- Every `AMOUNT` rule must have a strictly lower priority number than every `FALLBACK` rule.
+
+If either prerequisite rule is missing, or a prerequisite has an equal or higher priority than a fallback rule, the engine rejects the configuration with an `IllegalArgumentException`.
+
+The engine does not silently reorder rules or evaluate fallback before its required information is available.
+
+For example:
+
+| Configuration | Result |
+|---|---|
+| BankSupport (0), Amount (1), Fallback (2) | Valid |
+| Amount (0), BankSupport (1), Fallback (2) | Valid |
+| Fallback (0), BankSupport (1), Amount (2) | Invalid |
+| BankSupport (0), Fallback (1), Amount (2) | Invalid |
+| BankSupport (0), Amount (2), Fallback (2) | Invalid |
+
+Rules without fallback dependencies can be configured independently, subject to their own business requirements.
+
+When rules have equal priorities but do not violate a fallback dependency, their insertion order is preserved by stable sorting.
+
+This validation ensures that the written routing policy matches the engine's actual execution constraints.
 
 ### Routing decision timeline
 
 ```text
 Transaction received
-        |
-        v
+       |
+       v
 Evaluate routing rules by priority
-        |
-        v
+       |
+       v
 BankSupportRule
-        |
-        v
+       |
+       v
 AmountRoutingRule
-        |
-        v
-FallbackRule
-        |
-        v
+       |
+       v
 Determine preferred provider
-        |
-        v
-Check provider availability
+       |
+       v
+FallbackRule
+       |
+       v
+Check and record provider availability
 and bank support
-        |
-        v
+       |
+       v
 Can preferred provider process?
-        |
-    +---+---+
-    |       |
-   Yes      No
-    |       |
-    v       v
- Select   Evaluate eligible
- provider alternative provider
-            |
-            v
-      Alternative available?
-            |
-        +---+---+
-        |       |
-       Yes      No
-        |       |
-        v       v
-   Select    No provider
-   fallback  selected
+       |
+   +---+---+
+   |       |
+  Yes      No
+   |       |
+   v       v
+Select   Evaluate eligible
+provider alternative provider
+           |
+           v
+     Alternative available?
+           |
+       +---+---+
+       |       |
+      Yes      No
+       |       |
+       v       v
+  Select    No provider
+  fallback  selected
 ```
 
 ### Provider selection
@@ -258,7 +310,7 @@ The default policy is:
 - Small-payment threshold: `R1,000.00` (inclusive).
 - Small-payment preferred provider: `ProviderB`.
 - Standard-payment preferred provider: the first ID in `providerPriority`, which defaults to `ProviderA`.
-- Unlisted registered providers are considered after explicitly configured providers, ordered by provider ID.
+- Unlisted registered providers are considered after explicitly configured providers, ordered by case-insensitive provider ID.
 
 Example configuration:
 
@@ -275,13 +327,17 @@ config.setThresholds(Map.of(
 ));
 ```
 
-The configuration validates nonblank provider IDs, duplicate provider IDs, nonblank threshold keys, and non-negative decimal threshold values.
+Provider-priority IDs must be nonblank and unique regardless of case, and the small-payment provider ID must be nonblank. Threshold keys must be nonblank and their values non-negative.
 
 ### Rule evaluation and routing context
 
-Each routing attempt creates one `RoutingContext` containing the transaction, registered providers and `RoutingConfig`. Every configured rule receives this context through the same `RoutingRule.matches(RoutingContext)` contract. `BankSupportRule`, `AmountRoutingRule` and `FallbackRule` own their predicates; the engine records the boolean returned by each actual `matches()` invocation and uses those results when choosing a provider. The engine does not use concrete-rule `instanceof` checks or independently recalculate the bank-support or fallback-rule predicates.
+Each routing attempt creates one `RoutingContext` containing the transaction, registered providers and `RoutingConfig`. Every configured rule receives this context through the same `RoutingRule.matches(RoutingContext)` contract.
 
-The rules are sorted by ascending priority. The amount rule establishes the preferred provider before the fallback rule is evaluated. A `BankSupportRule` must be configured: if it is absent, the engine cannot establish bank support and returns no provider rather than inventing a support result. A missing or ineligible preferred provider is treated as unavailable: if `BankSupportRule` approves the bank and `FallbackRule` matches, the first eligible alternative in configured deterministic provider order is selected. Unsupported banks return no provider and never use fallback.
+`BankSupportRule`, `AmountRoutingRule` and `FallbackRule` own their predicates; the engine records the boolean returned by each actual `matches()` invocation and uses those results when choosing a provider. The engine does not use concrete-rule `instanceof` checks or independently recalculate the bank-support or fallback-rule predicates.
+
+The rules are sorted by ascending priority. The amount rule establishes the preferred provider before the fallback rule is evaluated. A `BankSupportRule` must be configured: if it is absent, the engine cannot establish bank support and returns no provider rather than inventing a support result.
+
+A missing or ineligible preferred provider is treated as unavailable: if `BankSupportRule` approves the bank and `FallbackRule` matches, the first eligible alternative in configured deterministic provider order is selected. Unsupported banks return no provider and never use fallback.
 
 ### Simulated providers
 
@@ -307,7 +363,7 @@ The examples below use the exact default policy: `smallPaymentProviderId = "Prov
 - Preferred provider: ProviderB (small-payment policy)
 - ProviderB: registered, available and supports FNB
 
-Rule results are `BankSupportRule = true (priority = 0)`, `AmountRoutingRule = true (priority = 1)`, and `FallbackRule = false (priority = 2)`. ProviderB is selected and `fallbackUsed` is false.
+Rule results are `BankSupportRule=true`, `AmountRoutingRule=true`, and `FallbackRule=false`. ProviderB is selected and `fallbackUsed` is false.
 
 ### Example 2: standard payment falls back when the preferred provider is unavailable
 
@@ -317,24 +373,26 @@ Rule results are `BankSupportRule = true (priority = 0)`, `AmountRoutingRule = t
 - ProviderA: registered and supports FNB, but unavailable
 - ProviderB: available and supports FNB
 
-Rule results are `BankSupportRule = true (priority = 0)`, `AmountRoutingRule = false (priority = 1)`, and `FallbackRule = true (priority = 2)`. ProviderB is selected and `fallbackUsed` is true.
+Rule results are `BankSupportRule=true`, `AmountRoutingRule=false`, and `FallbackRule=true`. ProviderB is selected and `fallbackUsed` is true.
 
-A missing preferred provider follows the same fallback policy: it is treated as ineligible, and an available registered alternative that supports the bank may be selected. If no provider supports the bank, the decision has no selected provider and `fallbackUsed = false`.
+A missing preferred provider follows the same fallback policy: it is treated as ineligible, and an available registered alternative that supports the bank may be selected. If no provider supports the bank, the decision has no selected provider and `fallbackUsed=false`.
 
 ## Evidence of auditability
 
-`RouteDecision` retains the reason, ordered rule evaluations, provider checks and fallback outcome. `DecisionLogger` emits one identifiable line per decision so related details remain together when processing many attempts. The following records were captured by running the implementation and calling `new DecisionLogger().log(decision)` with the scenarios above.
+`RouteDecision` retains the reason, ordered rule evaluations, provider checks and fallback outcome. `DecisionLogger` emits one identifiable line per decision so related details remain together when processing many attempts.
 
-**Captured output: R500.00 FNB, ProviderB preferred**
+The examples below show the output format when calling `new DecisionLogger().log(decision)`; they are representative, not captured output. `<decision-id>` represents the UUID generated for that decision; the same value appears in the log prefix and audit.
+
+**Representative output: R500.00 FNB, ProviderB preferred**
 
 ```text
-[RouteDecision] provider = ProviderB fallbackUsed = false reason = "Selected ProviderB as the configured preferred small-payment provider." audit = "transaction.amount = 500;transaction.bank = FNB;BankSupportRule = true (priority = 0);AmountRoutingRule = true (priority = 1);FallbackRule = false (priority = 2);preferredProvider = ProviderB;preferredProvider.registered = true;ProviderA.supportsBank = true;ProviderA.available = true;ProviderB.supportsBank = true;ProviderB.available = true;fallback.attempted = false;fallback.succeeded = false"
+[RouteDecision] decisionId = <decision-id> transactionTimestamp = 2026-12-11T10:00:00Z provider = ProviderB fallbackUsed = false reason = "Selected ProviderB as the configured preferred small-payment provider." audit = "decision.id = <decision-id>;transaction.timestamp = 2026-12-11T10:00:00Z;transaction.amount = 500;transaction.bank = FNB;BankSupportRule = true (priority = 0);AmountRoutingRule = true (priority = 1);FallbackRule = false (priority = 2);preferredProvider = ProviderB;preferredProvider.registered = true;ProviderA.supportsBank = true;ProviderA.available = true;ProviderB.supportsBank = true;ProviderB.available = true;fallback.attempted = false;fallback.succeeded = false"
 ```
 
-**Captured output: R2,500.00 FNB, ProviderA unavailable**
+**Representative output: R2,500.00 FNB, ProviderA unavailable**
 
 ```text
-[RouteDecision] provider = ProviderB fallbackUsed = true reason = "Fallback engaged because preferred provider 'ProviderA' is not eligible; selected eligible alternative 'ProviderB'." audit = "transaction.amount = 2500;transaction.bank = FNB;BankSupportRule = true (priority = 0);AmountRoutingRule = false (priority = 1);FallbackRule = true (priority = 2);preferredProvider = ProviderA;preferredProvider.registered = true;ProviderA.supportsBank = true;ProviderA.available = false;ProviderB.supportsBank = true;ProviderB.available = true;fallback.attempted = true;fallback.provider = ProviderB;fallback.succeeded = true"
+[RouteDecision] decisionId = <decision-id> transactionTimestamp = 2026-12-11T10:00:00Z provider = ProviderB fallbackUsed = true reason = "Fallback engaged because preferred provider 'ProviderA' is not eligible; selected eligible alternative 'ProviderB'." audit = "decision.id = <decision-id>;transaction.timestamp = 2026-12-11T10:00:00Z;transaction.amount = 2500;transaction.bank = FNB;BankSupportRule = true (priority = 0);AmountRoutingRule = false (priority = 1);FallbackRule = true (priority = 2);preferredProvider = ProviderA;preferredProvider.registered = true;ProviderA.supportsBank = true;ProviderA.available = false;ProviderB.supportsBank = true;ProviderB.available = true;fallback.attempted = true;fallback.provider = ProviderB;fallback.succeeded = true"
 ```
 
 ## Transaction risk evaluation
@@ -387,6 +445,10 @@ Tests cover areas such as:
 - Verification that the engine uses the actual `BankSupportRule.matches()` and `FallbackRule.matches()` results.
 - Single-record decision logging.
 - Transaction risk evaluation.
+- Fallback dependency validation and invalid priority configurations.
+- Fallback provider tie-breaking.
+- Decision identifier and transaction timestamp logging.
+- Out-of-order risk evaluation and exclusion of future-dated attempts.
 
 Run the full test suite with:
 
@@ -395,6 +457,9 @@ mvn clean test
 ```
 
 A successful test run provides evidence that the tested components behave as expected.
+
+Latest verification: `mvn clean test` passed 60 tests with 0 failures, 0 errors
+and 0 skipped. See the [test-results screenshot](./screenshot/Test%20Results.png).
 
 ## Design principles
 

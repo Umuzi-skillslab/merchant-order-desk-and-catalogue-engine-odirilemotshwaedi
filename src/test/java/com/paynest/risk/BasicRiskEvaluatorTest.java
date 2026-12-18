@@ -114,6 +114,26 @@ class BasicRiskEvaluatorTest {
         }
 
         @Test
+        void laterAttemptDoesNotIncreaseRiskForEarlierDatedTransaction() {
+                BasicRiskEvaluator evaluator = evaluator();
+
+                evaluator.evaluate(transaction("500", "FNB", START.plusSeconds(60)));
+
+                // The previously observed event is in the future relative to this
+                // transaction and must not contribute to its historical frequency.
+                assertEquals(
+                        RiskLevel.LOW,
+                        evaluator.evaluate(transaction("500", "FNB", START)));
+
+                // The later event remains available when evaluating a later point
+                // in the timeline, proving that the earlier evaluation did not
+                // erase valid future history.
+                assertEquals(
+                        RiskLevel.MEDIUM,
+                        evaluator.evaluate(transaction("500", "FNB", START.plusSeconds(120))));
+        }
+
+        @Test
         void rejectsNullTransaction() {
 
                 assertThrows(

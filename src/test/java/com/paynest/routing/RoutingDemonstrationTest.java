@@ -211,17 +211,31 @@ class RoutingDemonstrationTest {
         }
 
         @Test
-        void missingBankSupportRuleDoesNotLetEngineInventABankSupportResult() {
-                RoutingEngine engine = new DefaultRoutingEngine(
-                        List.of(new AmountRoutingRule(1), new FallbackRule(2)),
-                        List.of(new ProviderA(), new ProviderB()),
-                        new RoutingConfig());
+        void fallbackConfigurationWithoutBankSupportRuleIsRejectedAtConstruction() {
+                assertThrows(IllegalArgumentException.class, () ->
+                        new DefaultRoutingEngine(
+                                List.of(new AmountRoutingRule(1), new FallbackRule(2)),
+                                List.of(new ProviderA(), new ProviderB()),
+                                new RoutingConfig()));
+        }
 
-                RouteDecision decision = engine.route(transaction("500", "FNB"));
+        @Test
+        void fallbackMustRunAfterAmountAndBankSupportRules() {
+                assertThrows(IllegalArgumentException.class, () ->
+                        new DefaultRoutingEngine(
+                                List.of(new AmountRoutingRule(1),
+                                        new FallbackRule(2),
+                                        new BankSupportRule(3)),
+                                List.of(new ProviderA(), new ProviderB()),
+                                new RoutingConfig()));
 
-                assertNull(decision.getSelectedProvider());
-                assertFalse(decision.isFallbackUsed());
-                assertTrue(decision.getReason().contains("No BankSupportRule was configured"));
+                assertThrows(IllegalArgumentException.class, () ->
+                        new DefaultRoutingEngine(
+                                List.of(new BankSupportRule(1),
+                                        new AmountRoutingRule(2),
+                                        new FallbackRule(2)),
+                                List.of(new ProviderA(), new ProviderB()),
+                                new RoutingConfig()));
         }
 
         @Test
@@ -314,6 +328,55 @@ class RoutingDemonstrationTest {
                 assertFalse(smallDecision.isFallbackUsed());
                 assertTrue(smallDecision.getAppliedRules().contains("AmountRoutingRule = true (priority = 1)"));
                 assertTrue(smallDecision.getReason().contains("small-payment"));
+        }
+
+        @Test
+        void fallbackUsesFirstEligibleProviderInConfiguredPriorityOrder() {
+                ProviderA preferred = new ProviderA();
+                preferred.setAvailable(false);
+                PaymentProvider providerB = new TestProvider("ProviderB", true);
+                PaymentProvider providerC = new TestProvider("ProviderC", true);
+
+                RoutingConfig config = new RoutingConfig();
+                config.setProviderPriority(List.of("ProviderA", "ProviderC", "ProviderB"));
+                config.setSmallPaymentProviderId("ProviderB");
+
+                RoutingEngine engine = new DefaultRoutingEngine(
+                        List.of(new BankSupportRule(0), new AmountRoutingRule(1),
+                                new FallbackRule(2)),
+                        List.of(preferred, providerB, providerC), config);
+
+                RouteDecision decision = engine.route(transaction("2500", "FNB"));
+
+                assertEquals("ProviderC", decision.getSelectedProvider().getProviderId());
+                assertTrue(decision.isFallbackUsed());
+        }
+
+        @Test
+        void decisionAuditIncludesUniqueIdentifierAndTransactionTimestamp() {
+                RouteDecision decision = engine(
+                        List.of(new ProviderA(), new ProviderB()),
+                        new RoutingConfig()).route(transaction("500", "FNB"));
+
+                assertNotNull(decision.getDecisionId());
+                assertEquals(TIME, decision.getTransactionTimestamp());
+                assertTrue(decision.getAppliedRules().contains("decision.id = " + decision.getDecisionId()));
+                assertTrue(decision.getAppliedRules().contains("transaction.timestamp = " + TIME));
+        }
+
+        private static final class TestProvider implements PaymentProvider {
+                private final String id;
+                private final boolean available;
+
+                private TestProvider(String id, boolean available) {
+                        this.id = id;
+                        this.available = available;
+                }
+
+                @Override public boolean process(Transaction transaction) { return true; }
+                @Override public boolean isAvailable() { return available; }
+                @Override public String getProviderId() { return id; }
+                @Override public boolean supportsBank(String bank) { return "FNB".equalsIgnoreCase(bank); }
         }
 
         private static RoutingEngine engine(

@@ -36,7 +36,6 @@ public class RoutingConfig {
 
             throw new IllegalArgumentException("Provider priority must contain nonblank provider IDs.");
         }
-        
         List<String> copy = new ArrayList<>();
 
         for (String id : providerPriority) {

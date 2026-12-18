@@ -92,13 +92,18 @@ public class BasicRiskEvaluator implements RiskEvaluator {
         Instant cutoff = timestamp.minus(
                 riskConfig.getHistoryWindow());
 
-        // Discard attempts outside the configured history window.
+        // Prune only attempts that are too old for this evaluation. Keep later
+        // timestamps in history: they may be valid when a later-dated transaction
+        // is evaluated, but must never influence this earlier transaction.
         attempts.removeIf(previous -> previous.isBefore(cutoff));
 
-        // Include the current transaction attempt.
+        // Include the current attempt, then count only activity at or before its
+        // timestamp. This makes out-of-order evaluations deterministic without
+        // allowing future activity to inflate an earlier transaction's risk.
         attempts.addLast(timestamp);
-
-        int frequency = attempts.size();
+        int frequency = (int) attempts.stream()
+                .filter(previous -> !previous.isAfter(timestamp))
+                .count();
 
         int mediumFrequency = config.integerThreshold("risk.mediumFrequency", 3);
 

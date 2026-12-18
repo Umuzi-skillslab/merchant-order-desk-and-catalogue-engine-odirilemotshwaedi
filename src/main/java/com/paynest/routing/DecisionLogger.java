@@ -25,7 +25,9 @@ public class DecisionLogger {
                         .replace("\\", "\\\\")
                         .replace("\"", "\\\"");
 
-                System.out.println("[RouteDecision] provider = " + providerId
+                System.out.println("[RouteDecision] decisionId = " + decision.getDecisionId()
+                        + " transactionTimestamp = " + decision.getTransactionTimestamp()
+                        + " provider = " + providerId
                         + " fallbackUsed = " + decision.isFallbackUsed()
                         + " reason = \"" + reason + "\""
                         + " audit = \"" + rules + "\"");

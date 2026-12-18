@@ -4,7 +4,15 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
 
-/** A bank-scoped payment attempt. Amounts are represented as double in the supplied skeleton. */
+/**
+ * Represents a bank-scoped payment transaction.
+ *
+ * Transaction amounts use BigDecimal to preserve decimal
+ * precision for financial calculations.
+ *
+ * Each transaction also records its event timestamp for
+ * routing, risk evaluation and audit purposes.
+ */
 public class Transaction {
 
     private final BigDecimal amount;
