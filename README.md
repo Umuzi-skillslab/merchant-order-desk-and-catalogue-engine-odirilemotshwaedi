@@ -301,6 +301,8 @@ If the preferred provider cannot process the transaction, the engine can select 
 
 If no provider supports the bank, no provider is selected and an ineligible fallback is not attempted.
 
+Provider ordering is deterministic. Registered providers named in `providerPriority` are considered first in that configured order, followed by the configured small-payment provider if it has not already been added. Any remaining registered providers are considered in case-insensitive alphabetical order of their provider IDs. Consequently, when several unlisted providers are eligible fallback candidates, the alphabetically first provider ID wins. Provider IDs should be unique ignoring case; duplicate identifiers are not a supported configuration.
+
 ### Routing configuration
 
 Routing behaviour is controlled through `RoutingConfig`. Monetary thresholds are stored as `BigDecimal`; frequency and window settings are represented as decimal configuration values and converted to integer/long values at the risk-evaluation boundary.
@@ -446,9 +448,11 @@ Tests cover areas such as:
 - Single-record decision logging.
 - Transaction risk evaluation.
 - Fallback dependency validation and invalid priority configurations.
-- Fallback provider tie-breaking.
+- Fallback provider tie-breaking, including case-insensitive alphabetical ordering for eligible providers not explicitly listed in configuration.
+- Unique decision identifiers for otherwise equivalent routing decisions.
 - Decision identifier and transaction timestamp logging.
 - Out-of-order risk evaluation and exclusion of future-dated attempts.
+- Risk-history window boundary behaviour, including the exact cutoff instant.
 
 Run the full test suite with:
 
@@ -458,8 +462,7 @@ mvn clean test
 
 A successful test run provides evidence that the tested components behave as expected.
 
-Latest verification: `mvn clean test` passed 60 tests with 0 failures, 0 errors
-and 0 skipped. See the [test-results screenshot](./screenshot/Test%20Results.png).
+The repository includes an earlier test-results screenshot, but it predates the additional tests listed above and must not be treated as verification of the current test suite. Run `mvn clean test` after these changes to generate fresh results. The current source was checked with Java 21 compilation; a fresh Maven test run was not available in the editing environment because Maven was not installed.
 
 ## Design principles
 

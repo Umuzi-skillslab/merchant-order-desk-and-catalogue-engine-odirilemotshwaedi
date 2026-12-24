@@ -134,6 +134,27 @@ class BasicRiskEvaluatorTest {
         }
 
         @Test
+        void attemptExactlyAtHistoryWindowBoundaryIsIncludedButOneNanosecondLaterIsExcluded() {
+                RoutingConfig config = new RoutingConfig();
+                config.setThresholds(Map.of(
+                        "risk.medium", new BigDecimal("5000.00"),
+                        "risk.high", new BigDecimal("20000.00"),
+                        "risk.mediumFrequency", BigDecimal.valueOf(2),
+                        "risk.frequency", BigDecimal.valueOf(5),
+                        "risk.window.minutes", BigDecimal.TEN));
+
+                BasicRiskEvaluator boundaryEvaluator = new BasicRiskEvaluator(config);
+                boundaryEvaluator.evaluate(transaction("500", "FNB", START));
+                assertEquals(RiskLevel.MEDIUM, boundaryEvaluator.evaluate(
+                        transaction("500", "FNB", START.plusSeconds(600))));
+
+                BasicRiskEvaluator expiredEvaluator = new BasicRiskEvaluator(config);
+                expiredEvaluator.evaluate(transaction("500", "FNB", START));
+                assertEquals(RiskLevel.LOW, expiredEvaluator.evaluate(
+                        transaction("500", "FNB", START.plusSeconds(600).plusNanos(1))));
+        }
+
+        @Test
         void rejectsNullTransaction() {
 
                 assertThrows(

@@ -353,6 +353,40 @@ class RoutingDemonstrationTest {
         }
 
         @Test
+        void unlistedFallbackProvidersUseCaseInsensitiveAlphabeticalTieBreak() {
+                RoutingConfig config = new RoutingConfig();
+                config.setProviderPriority(List.of("ProviderMissing"));
+                config.setSmallPaymentProviderId("ProviderMissing");
+
+                PaymentProvider zebra = new TestProvider("zebraRail", true);
+                PaymentProvider alpha = new TestProvider("AlphaRail", true);
+                PaymentProvider beta = new TestProvider("BetaRail", true);
+
+                RoutingEngine engine = new DefaultRoutingEngine(
+                        List.of(new BankSupportRule(0), new AmountRoutingRule(1),
+                                new FallbackRule(2)),
+                        List.of(zebra, beta, alpha), config);
+
+                RouteDecision decision = engine.route(transaction("2500", "FNB"));
+
+                assertEquals("AlphaRail", decision.getSelectedProvider().getProviderId());
+                assertTrue(decision.isFallbackUsed());
+                assertTrue(decision.getAppliedRules().contains("fallback.provider = AlphaRail"));
+        }
+
+        @Test
+        void twoOtherwiseEquivalentDecisionsReceiveDifferentIdentifiers() {
+                RoutingEngine engine = engine(
+                        List.of(new ProviderA(), new ProviderB()), new RoutingConfig());
+
+                RouteDecision first = engine.route(transaction("500", "FNB"));
+                RouteDecision second = engine.route(transaction("500", "FNB"));
+
+                assertNotEquals(first.getDecisionId(), second.getDecisionId());
+                assertEquals(first.getTransactionTimestamp(), second.getTransactionTimestamp());
+        }
+
+        @Test
         void decisionAuditIncludesUniqueIdentifierAndTransactionTimestamp() {
                 RouteDecision decision = engine(
                         List.of(new ProviderA(), new ProviderB()),
